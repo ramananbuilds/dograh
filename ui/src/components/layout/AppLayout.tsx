@@ -76,7 +76,10 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
   // Check if current route should have sidebar
   // Hide sidebar for root (/), /handler routes (Stack Auth routes), and /auth routes
-  const shouldShowSidebar = pathname !== "/" && !pathname.startsWith("/handler") && !pathname.startsWith("/auth") && !pathname.startsWith("/get-service-key");
+  // `/client` is the client portal, which carries its own navigation
+  // (components/client/ClientNav.tsx) and must never show the operator's
+  // Providers / Models / Telephony.
+  const shouldShowSidebar = pathname !== "/" && !pathname.startsWith("/handler") && !pathname.startsWith("/auth") && !pathname.startsWith("/get-service-key") && !pathname.startsWith("/client");
 
   // Only match the exact editor page /workflow/<id>, not sub-routes like /workflow/<id>/runs
   const isWorkflowEditor = /^\/workflow\/\d+$/.test(pathname);

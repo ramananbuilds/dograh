@@ -19,7 +19,7 @@ vi.mock('@/lib/auth', () => ({
 
 import { render, screen, waitFor } from '@testing-library/react';
 
-import ClientCatalogPage from '@/app/client/page';
+import ClientCatalogPage from '@/app/(client)/client/page';
 
 const VOICES = [
   {
