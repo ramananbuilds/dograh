@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     Column,
     DateTime,
@@ -1969,4 +1970,167 @@ class VoiceCatalogEntryModel(Base):
 
     __table_args__ = (
         UniqueConstraint("provider", "voice_id", name="_voice_catalog_entry_uc"),
+    )
+
+
+class WalletModel(Base):
+    """An organization's prepaid balance (client portal, Phase 4).
+
+    ``balance_micros`` is integer micro-USD (1 USD = 1_000_000) — see
+    ``api/services/billing/money.py`` for why floats are not used for money.
+
+    One row per organization, created with the signup grant at provisioning
+    time. The balance is mutated only through
+    ``api/services/billing/wallet.py``, which takes a ``SELECT ... FOR UPDATE``
+    row lock so concurrent debits serialise.
+    """
+
+    __tablename__ = "wallets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    balance_micros = Column(BigInteger, nullable=False, default=0)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+
+class UsageEventModel(Base):
+    """One row per billable call — the ledger (client portal, Phase 4).
+
+    **Append-only.** A row is never updated or deleted; a correction is a
+    compensating row. This is what makes the ledger auditable after the fact,
+    which is the whole reason it exists rather than a running total.
+
+    ``workflow_run_id`` is unique, which is what makes a debit idempotent: the
+    completion job is retried by the durable sweeper, and a retry must not bill
+    a second time.
+
+    ``price_per_minute_usd`` is a snapshot, not a join. If the operator changes
+    a tier multiplier tomorrow, yesterday's calls must still read at yesterday's
+    price.
+    """
+
+    __tablename__ = "usage_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    workflow_run_id = Column(
+        Integer,
+        ForeignKey("workflows.id"),
+        nullable=True,
+        unique=True,
+        index=True,
+    )
+    workflow_id = Column(Integer, nullable=True, index=True)
+    # Snapshot of the catalog entry at billing time, so a later rename or
+    # removal does not rewrite history. Nullable: a run may predate the catalog.
+    voice_catalog_entry_uuid = Column(String(36), nullable=True)
+    voice_name = Column(String(128), nullable=True)
+    provider = Column(String(64), nullable=True)
+    tier = Column(String(16), nullable=True)
+    duration_seconds = Column(Integer, nullable=False, default=0)
+    price_per_minute_usd = Column(Float, nullable=False, default=0.0)
+    cost_micros = Column(BigInteger, nullable=False, default=0)
+    # 'call' | 'textchat' | 'adjustment'
+    kind = Column(String(16), nullable=False, default="call")
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC), index=True)
+
+
+class TopUpRequestModel(Base):
+    """A client's request to add credit by UPI or bank transfer (Phase 4).
+
+    Offline money: the client declares what they sent and a human verifies it.
+    ``(organization_id, reference)`` is unique so a double-clicked "mark paid"
+    credits the wallet once — the reference is the client's payment id, which is
+    the only thing that identifies a real-world transfer.
+    """
+
+    __tablename__ = "top_up_requests"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    amount_micros = Column(BigInteger, nullable=False)
+    # 'upi' | 'bank'
+    method = Column(String(16), nullable=False, default="upi")
+    # 'pending' | 'paid' | 'rejected'
+    status = Column(String(16), nullable=False, default="pending", index=True)
+    # The client's own payment reference (UPI transaction id, bank UTR).
+    reference = Column(String(128), nullable=True)
+    note = Column(Text, nullable=True)
+    requested_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    decided_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id", "reference", name="_top_up_request_uc"
+        ),
+    )
+
+
+class InvoiceModel(Base):
+    """An invoice, pushed to Frappe/ERPNext (client portal, Phase 4).
+
+    One per organization per billing period. ``erpnext_id`` is the remote
+    document's name once the push has succeeded; ``erpnext_status`` records the
+    last push attempt so a failure is visible and retryable rather than silent.
+
+    No tax in v1 (locked decision) — the invoice is the subtotal, and the
+    ``tax_micros`` column exists so adding tax later is a data change rather
+    than a schema one.
+    """
+
+    __tablename__ = "invoices"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    invoice_number = Column(String(64), nullable=False, unique=True, index=True)
+    period_start = Column(DateTime(timezone=True), nullable=False)
+    period_end = Column(DateTime(timezone=True), nullable=False)
+    subtotal_micros = Column(BigInteger, nullable=False, default=0)
+    tax_micros = Column(BigInteger, nullable=False, default=0)
+    total_micros = Column(BigInteger, nullable=False, default=0)
+    # 'open' | 'paid' | 'void'
+    status = Column(String(16), nullable=False, default="open", index=True)
+    # 'pending' | 'pushed' | 'failed'
+    erpnext_status = Column(String(16), nullable=False, default="pending")
+    erpnext_id = Column(String(128), nullable=True)
+    erpnext_error = Column(Text, nullable=True)
+    pushed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
     )

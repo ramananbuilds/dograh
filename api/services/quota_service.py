@@ -28,6 +28,7 @@ from api.services.configuration.registry import ServiceProviders
 from api.services.configuration.run_model_configuration import (
     resolve_run_model_configuration,
 )
+from api.services.billing.wallet import has_wallet_balance
 from api.services.managed_model_services import (
     MPS_CORRELATION_ID_CONTEXT_KEY,
     get_dograh_service_api_key,
@@ -665,6 +666,25 @@ async def authorize_workflow_run_start(
             error_message=(
                 "This workspace has not been provisioned yet. "
                 "Contact the platform operator to enable it."
+            ),
+        )
+
+    # Local wallet check (Phase 4). Zero balance blocks *new* calls; a call
+    # already in progress is unaffected, because this gate only runs at run
+    # start. The wallet read is deliberately fail-open on error: a database
+    # hiccup must not be reported to a paying client as "no money", and the
+    # debit at completion is the authoritative check — it cannot go negative.
+    if not await has_wallet_balance(organization_id):
+        logger.info(
+            "Workflow start authorization denied: organization {} has a zero balance",
+            organization_id,
+        )
+        return QuotaCheckResult(
+            has_quota=False,
+            error_code="insufficient_balance",
+            error_message=(
+                "Your balance is zero. Add credit from the billing page to "
+                "start new calls."
             ),
         )
 

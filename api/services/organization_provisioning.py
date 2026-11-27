@@ -185,6 +185,13 @@ async def provision_organization(
         created_by=str(provisioned_by) if provisioned_by is not None else "platform",
     )
 
+    # The wallet is created with the signup grant, once, at provisioning time.
+    # Idempotent: a re-provision returns the existing wallet untouched, so a
+    # forced retry cannot grant twice.
+    from api.services.billing.wallet import ensure_wallet
+
+    await ensure_wallet(organization_id)
+
     detail = f"Provider {source.provider} via {source.name}"
     if not sip_ok:
         detail = f"{detail}; managed SIP connectivity is still pending"

@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from api.routes.agent_stream import router as agent_stream_router
 from api.routes.agent_stream_token import router as agent_stream_token_router
 from api.routes.auth import router as auth_router
+from api.routes.billing_local import router as billing_local_router
 from api.routes.campaign import router as campaign_router
 from api.routes.credentials import router as credentials_router
 from api.routes.folder import router as folder_router
@@ -57,6 +58,7 @@ router.include_router(organization_router)
 router.include_router(model_connections_router)
 router.include_router(platform_providers_router)
 router.include_router(voice_catalog_router)
+router.include_router(billing_local_router)
 router.include_router(s3_router)
 router.include_router(service_keys_router)
 router.include_router(organization_usage_router)
