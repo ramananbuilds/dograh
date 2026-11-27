@@ -25,6 +25,12 @@ class UserResponse(BaseModel):
     name: str | None = None
     organization_id: int | None = None
     provider_id: str | None = None
+    # Role in the selected organization (api.services.auth.roles.OrgRole), or
+    # null when the user has no organization. The UI stores this in the session
+    # cookie so middleware can gate admin routes without a backend round-trip;
+    # the API re-checks it on every request, so a stale cookie is a UX issue,
+    # never an authorization one.
+    role: str | None = None
 
 
 class AuthResponse(BaseModel):

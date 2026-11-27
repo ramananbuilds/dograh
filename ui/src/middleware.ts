@@ -2,13 +2,34 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
 import { getServerBackendUrl } from '@/lib/apiClient';
-import { OSS_TOKEN_COOKIE } from '@/lib/auth/cookies';
+import { OSS_TOKEN_COOKIE, OSS_USER_COOKIE } from '@/lib/auth/cookies';
 
 // Paths that don't require authentication in OSS mode.
 // `/embed` serves the public website widget (e.g. /embed/dograh-widget.js),
 // which must be fetchable without a session cookie so third-party sites can
 // embed it — otherwise the middleware 307-redirects the asset to /auth/login.
 const PUBLIC_PATHS = ['/auth/login', '/auth/signup', '/embed', '/get-service-key'];
+
+// Operator-only surfaces. A member or viewer reaching one of these is
+// redirected rather than shown a 403 shell: they should never see the page
+// exist. The API enforces the same rule with a 403
+// (api.services.auth.depends.require_org_admin), so this is defence in depth
+// and a better experience, not the boundary itself.
+const ADMIN_ROUTE_PREFIXES = [
+  '/provider-connections',
+  '/model-configurations',
+  '/telephony-configurations',
+  '/credentials',
+  '/api-keys',
+  '/settings',
+  '/superadmin',
+];
+
+const ADMIN_ROLES = ['owner', 'admin'];
+
+// Where a non-admin is sent. Matches getRedirectUrl's client-side split so the
+// two agree on where a non-operator belongs.
+const NON_ADMIN_REDIRECT = '/usage';
 
 let cachedAuthProvider: string | null = null;
 
@@ -67,7 +88,47 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // Role gate. The role rides in the session cookie, written by the backend at
+  // login, so this costs no backend round-trip. A cookie with no role (a
+  // session predating roles, or a provider that does not supply one) is left
+  // alone: the API re-checks and 403s, and bouncing those users to /usage on a
+  // guess would be a self-inflicted lockout.
+  const role = readRole(request);
+  if (isAdminPath(pathname) && role !== null && !isAdminRole(role)) {
+    return NextResponse.redirect(new URL(NON_ADMIN_REDIRECT, request.url));
+  }
+
   return NextResponse.next();
+}
+
+function isAdminPath(pathname: string): boolean {
+  // Segment-boundary match, not startsWith: `/settings` is admin-only but
+  // `/settings-foo` is not, and a bare prefix would swallow it.
+  return ADMIN_ROUTE_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+}
+
+function isAdminRole(role: string | null): boolean {
+  return role !== null && ADMIN_ROLES.includes(role);
+}
+
+function readRole(request: NextRequest): string | null {
+  const raw = request.cookies.get(OSS_USER_COOKIE)?.value;
+  if (!raw) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && 'role' in parsed) {
+      const role = (parsed as { role?: unknown }).role;
+      return typeof role === 'string' ? role : null;
+    }
+  } catch {
+    // A corrupt user cookie is not a reason to 500 the request; the token check
+    // above already passed, so treat it as "role unknown".
+  }
+
+  return null;
 }
 
 // Configure which routes the middleware runs on

@@ -1713,3 +1713,82 @@ class KnowledgeBaseChunkModel(Base):
             postgresql_ops={"embedding": "vector_cosine_ops"},
         ),
     )
+
+
+# ---------------------------------------------------------------------------
+# Client portal (local extension)
+#
+# Everything below is ours, not upstream's. New tables only — never a column on
+# an upstream table. See local-docs/REBRAND-AND-UPSTREAM-STRATEGY.md §11.4.
+# ---------------------------------------------------------------------------
+
+
+class OrganizationMemberModel(Base):
+    """Role of a user inside one organization.
+
+    Deliberately separate from ``organization_users`` (the legacy many-to-many
+    association). ``organization_users`` records *that* a user belongs to an
+    org; this records *what they may do* there. Keeping it a new table means
+    the next upstream migration on ``organizations`` or ``users`` cannot
+    collide with it.
+
+    ``role`` is stored as a plain string rather than a SQLAlchemy ``Enum`` so
+    that adding a role later is a data change, not a Postgres enum migration.
+    """
+
+    __tablename__ = "organization_members"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    role = Column(String(16), nullable=False, default="member", server_default="member")
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id", "user_id", name="_organization_member_uc"
+        ),
+    )
+
+
+class AgentStreamSecretModel(Base):
+    """Per-workflow signing secret for the agent-stream WebSocket.
+
+    The agent-stream socket starts billable calls and used to be protected by
+    nothing but the workflow UUID — which the UI shows to users as a copyable
+    "Agent UUID". A caller now has to present a token signed with this secret.
+
+    Only the SHA-256 of the secret is stored; the plaintext is shown once, at
+    rotation time, and is what the caller signs with. The digest doubles as the
+    HMAC key, so verification needs no plaintext and a database leak does not
+    yield a usable signing key.
+    """
+
+    __tablename__ = "agent_stream_secrets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    workflow_id = Column(
+        Integer,
+        ForeignKey("workflows.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    secret_hash = Column(String(64), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    revoked_at = Column(DateTime(timezone=True), nullable=True)

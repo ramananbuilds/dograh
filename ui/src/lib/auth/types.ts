@@ -14,6 +14,10 @@ export interface LocalUser extends BaseUser {
   organizationId?: string;
   displayName?: string;
   provider_id?: string;
+  // Role in the selected organization, as carried in the session cookie.
+  // Written by the backend at login (api.schemas.auth.UserResponse.role) and
+  // read by middleware to gate admin routes. See lib/auth/roles.tsx.
+  role?: string;
 }
 
 // Union type for all user types

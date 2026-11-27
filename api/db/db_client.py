@@ -1,3 +1,4 @@
+from api.db.agent_stream_secret_client import AgentStreamSecretClient
 from api.db.agent_trigger_client import AgentTriggerClient
 from api.db.api_key_client import APIKeyClient
 from api.db.builder_run_client import BuilderRunClient
@@ -9,6 +10,7 @@ from api.db.knowledge_base_client import KnowledgeBaseClient
 from api.db.model_connection_client import ModelConnectionClient
 from api.db.organization_client import OrganizationClient
 from api.db.organization_configuration_client import OrganizationConfigurationClient
+from api.db.organization_member_client import OrganizationMemberClient
 from api.db.organization_usage_client import OrganizationUsageClient
 from api.db.reports_client import ReportsClient
 from api.db.telephony_configuration_client import TelephonyConfigurationClient
@@ -37,6 +39,8 @@ class DBClient(
     WorkflowRunTextSessionClient,
     UserClient,
     OrganizationClient,
+    OrganizationMemberClient,
+    AgentStreamSecretClient,
     OrganizationConfigurationClient,
     OrganizationUsageClient,
     IntegrationClient,
