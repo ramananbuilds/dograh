@@ -20,12 +20,13 @@ describe('ClientNav', () => {
     render(<ClientNav>content</ClientNav>);
 
     const nav = screen.getByRole('navigation');
+    expect(within(nav).getByRole('link', { name: /Dashboard/i })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: /Voice catalog/i })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: /Agents/i })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: /Campaigns/i })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: /Usage/i })).toBeTruthy();
-    // Four, not five: the wordmark is outside the nav.
-    expect(within(nav).getAllByRole('link')).toHaveLength(4);
+    // Five, not six: the wordmark is outside the nav.
+    expect(within(nav).getAllByRole('link')).toHaveLength(5);
   });
 
   it('never shows an operator destination', () => {

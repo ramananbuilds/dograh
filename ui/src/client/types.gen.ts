@@ -13743,6 +13743,49 @@ export type GetCampaignDefaultsApiV1OrganizationsCampaignDefaultsGetResponses = 
 
 export type GetCampaignDefaultsApiV1OrganizationsCampaignDefaultsGetResponse = GetCampaignDefaultsApiV1OrganizationsCampaignDefaultsGetResponses[keyof GetCampaignDefaultsApiV1OrganizationsCampaignDefaultsGetResponses];
 
+export type GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/organizations/dashboard/summary';
+};
+
+export type GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetError = GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetErrors[keyof GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetErrors];
+
+export type GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetResponses = {
+    /**
+     * Response Get Dashboard Summary Api V1 Organizations Dashboard Summary Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetResponse = GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetResponses[keyof GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetResponses];
+
 export type GetModelConnectionCatalogData = {
     body?: never;
     headers?: {

@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  LayoutDashboard,
   LayoutGrid,
   Megaphone,
   Users,
@@ -31,6 +32,7 @@ interface NavItem {
  * what it cost (usage).
  */
 const NAV_ITEMS: readonly NavItem[] = [
+  { title: 'Dashboard', url: '/client/dashboard', icon: LayoutDashboard },
   { title: 'Voice catalog', url: '/client', icon: LayoutGrid },
   { title: 'Agents', url: '/client/agents', icon: Users },
   { title: 'Campaigns', url: '/client/campaigns', icon: Megaphone },
