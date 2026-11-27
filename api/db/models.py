@@ -1792,3 +1792,109 @@ class AgentStreamSecretModel(Base):
     secret_hash = Column(String(64), nullable=False)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class PlatformProviderConnectionModel(Base):
+    """A provider connection owned by the platform, not by an organization.
+
+    Clients never configure providers (REBRAND-AND-UPSTREAM-STRATEGY.md §11.4:
+    new tables, not new columns on upstream tables). ``provider_connections``
+    is ``organization_id NOT NULL`` and every lookup filters by org, so a
+    platform-owned connection cannot live there — a client would either see it
+    in their own list or be unable to use it.
+
+    Shape mirrors ``ProviderConnectionModel`` deliberately, minus the org, so
+    the resolver in ``api/services/configuration/platform_connections.py`` can
+    hand a platform connection to the same code path that consumes an org
+    connection. ``credentials`` is never serialised out of that resolver.
+    """
+
+    __tablename__ = "platform_provider_connections"
+
+    id = Column(Integer, primary_key=True, index=True)
+    uuid = Column(
+        String(36), nullable=False, unique=True, default=lambda: str(uuid.uuid4())
+    )
+    name = Column(String(128), nullable=False)
+    provider = Column(String(64), nullable=False, index=True)
+    credentials = Column(JSON, nullable=False, default=dict)
+    connection_settings = Column(JSON, nullable=False, default=dict)
+    revision = Column(Integer, nullable=False, default=1)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+
+class StaffMemberModel(Base):
+    """A platform staff grant (RBAC-1).
+
+    One row per staff member. ``staff_role`` is a plain string rather than a
+    SQLAlchemy ``Enum`` so that adding a role later is a data change, not a
+    Postgres enum migration — same reasoning as ``organization_members.role``.
+
+    A row here is what makes someone platform staff at all; ``is_superuser`` on
+    the user is the auth provider's flag and is left alone. The two are read
+    together: ``is_superuser`` answers "staff?", ``staff_role`` answers "which
+    parts?".
+    """
+
+    __tablename__ = "staff_members"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    staff_role = Column(String(16), nullable=False, server_default="analyst")
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class OrganizationProvisioningModel(Base):
+    """Whether an organization has been provisioned by the platform.
+
+    Self-serve signup creates an organization immediately, but a fresh org has
+    no provider connectivity and no price book, so it is inert: it can browse
+    and build, but every billable path is refused until an operator provisions
+    it with one click.
+
+    State lives in its own table rather than a column on ``organizations``
+    (upstream owns that table and adds columns to it regularly). The absence of
+    a row means "not yet provisioned", which is the state every self-serve org
+    starts in — so the migration backfills nothing and changes nothing.
+    """
+
+    __tablename__ = "organization_provisioning"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    # pending | provisioned | failed
+    status = Column(String(16), nullable=False, server_default="pending")
+    # Operator-facing detail: what was provisioned, or why it failed.
+    detail = Column(Text, nullable=True)
+    provisioned_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    provisioned_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )

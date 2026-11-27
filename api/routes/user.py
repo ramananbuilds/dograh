@@ -21,6 +21,7 @@ from api.schemas.workflow_configurations import (
     get_default_workflow_configurations,
 )
 from api.services.auth.depends import get_user
+from api.services.auth.effective_roles import effective_org_role, effective_staff_role
 from api.services.configuration.ai_model_configuration import (
     get_resolved_ai_model_configuration,
 )
@@ -51,6 +52,13 @@ router = APIRouter(prefix="/user")
 class AuthUserResponse(TypedDict):
     id: int
     is_superuser: bool
+    # Role in the selected organization (api.services.auth.roles.OrgRole) and
+    # platform staff role (api.services.auth.staff_roles.StaffRole). Both are
+    # additive and optional: the post-login redirect routes on them, and a
+    # client that predates them simply sees null and falls back to the
+    # workflow-count behaviour.
+    role: str | None
+    staff_role: str | None
 
 
 class DefaultConfigurationsResponse(BaseModel):
@@ -120,6 +128,8 @@ async def get_auth_user(
     return {
         "id": user.id,
         "is_superuser": user.is_superuser,
+        "role": await _effective_org_role(user),
+        "staff_role": await _effective_staff_role(user),
     }
 
 

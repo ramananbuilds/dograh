@@ -31,6 +31,11 @@ class UserResponse(BaseModel):
     # the API re-checks it on every request, so a stale cookie is a UX issue,
     # never an authorization one.
     role: str | None = None
+    # Platform staff role (api.services.auth.staff_roles.StaffRole), or null for
+    # a client user. Orthogonal to `role`: `role` is what this user may do
+    # inside one organization, `staff_role` is which parts of the platform they
+    # may touch. The UI routes staff to the admin surface on this value.
+    staff_role: str | None = None
 
 
 class AuthResponse(BaseModel):

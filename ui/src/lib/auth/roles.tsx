@@ -20,33 +20,19 @@ import { useEffect } from 'react';
 
 import { useAuth } from '@/lib/auth';
 
+import { isOrgRole, type OrgRole } from './roleValues';
 import type { AuthUser } from './types';
 
-export type OrgRole = 'owner' | 'admin' | 'member' | 'viewer';
-
-/** Roles allowed to configure the platform (providers, models, telephony, keys). */
-export const ADMIN_ROLES: readonly OrgRole[] = ['owner', 'admin'];
-
-const ROLE_RANK: Record<OrgRole, number> = {
-  viewer: 0,
-  member: 1,
-  admin: 2,
-  owner: 3,
-};
-
-export function isOrgRole(value: unknown): value is OrgRole {
-  return typeof value === 'string' && value in ROLE_RANK;
-}
-
-/** Whether `role` is `minimum` or more privileged. Unknown roles rank below everything. */
-export function roleAtLeast(role: OrgRole | null | undefined, minimum: OrgRole): boolean {
-  if (!role) return false;
-  return ROLE_RANK[role] >= ROLE_RANK[minimum];
-}
-
-export function isAdminRole(role: OrgRole | null | undefined): boolean {
-  return !!role && ADMIN_ROLES.includes(role);
-}
+// The values live in `roleValues.ts` (no React, no `'use client'`) so that
+// server components — `lib/utils.ts` and the redirect pages — can share them.
+// Re-exported here so existing imports keep working.
+export type { OrgRole } from './roleValues';
+export {
+  ADMIN_ROLES,
+  isAdminRole,
+  isOrgRole,
+  roleAtLeast,
+} from './roleValues';
 
 /**
  * The role of the current user in their selected organization.

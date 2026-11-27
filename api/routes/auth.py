@@ -7,7 +7,9 @@ from api.db.models import UserModel
 from api.enums import PostHogEvent
 from api.schemas.auth import AuthResponse, LoginRequest, SignupRequest, UserResponse
 from api.services.auth.depends import get_user, require_local_auth
+from api.services.auth.effective_roles import effective_org_role, effective_staff_role
 from api.services.auth.roles import OrgRole
+from api.services.auth.staff_roles import StaffRole
 from api.services.organization_bootstrap import ensure_organization_bootstrapped
 from api.services.posthog_client import capture_event
 from api.services.posthog_tenant import tenant_properties
@@ -94,6 +96,8 @@ async def signup(request: SignupRequest):
             organization_id=organization.id,
             provider_id=user.provider_id,
             role=OrgRole.OWNER.value,
+            # A fresh signup is a client, never staff.
+            staff_role=None,
         ),
     )
 
@@ -133,6 +137,7 @@ async def login(request: LoginRequest):
             organization_id=user.selected_organization_id,
             provider_id=user.provider_id,
             role=await _effective_role(user),
+            staff_role=await _effective_staff_role(user),
         ),
     )
 
@@ -145,26 +150,20 @@ async def get_current_user(user: UserModel = Depends(get_user)):
         organization_id=user.selected_organization_id,
         provider_id=user.provider_id,
         role=await _effective_role(user),
+        staff_role=await _effective_staff_role(user),
     )
 
 
 async def _effective_role(user: UserModel) -> str | None:
     """Role of ``user`` in their selected organization, as a string.
 
-    ``None`` when there is no organization or no membership of any kind. Never
-    raises: a failure to read the role must not turn a successful login into a
-    500, and the API re-checks authorization on every request anyway.
+    Kept as a thin alias so existing call sites read the same; the derivation
+    lives in ``api.services.auth.effective_roles`` and is shared with
+    ``/user/auth/user``.
     """
-    if not user.selected_organization_id:
-        return None
-    try:
-        role = await db_client.get_effective_org_role(
-            user.id, user.selected_organization_id
-        )
-    except Exception:
-        logger.exception(
-            f"Failed to resolve org role for user {user.id}, "
-            f"org {user.selected_organization_id}"
-        )
-        return None
-    return role.value if role else None
+    return await effective_org_role(user)
+
+
+async def _effective_staff_role(user: UserModel) -> str | None:
+    """Platform staff role of ``user``, as a string; ``None`` for clients."""
+    return await effective_staff_role(user)

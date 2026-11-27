@@ -127,6 +127,28 @@ export type ActiveCallsResponse = {
 };
 
 /**
+ * AgentStreamTokenResponse
+ */
+export type AgentStreamTokenResponse = {
+    /**
+     * Workflow Uuid
+     */
+    workflow_uuid: string;
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Expires At
+     */
+    expires_at: number;
+    /**
+     * Path Template
+     */
+    path_template: string;
+};
+
+/**
  * AmbientNoiseConfigurationDefaults
  */
 export type AmbientNoiseConfigurationDefaults = {
@@ -220,6 +242,14 @@ export type AuthUserResponse = {
      * Is Superuser
      */
     is_superuser: boolean;
+    /**
+     * Role
+     */
+    role: string | null;
+    /**
+     * Staff Role
+     */
+    staff_role: string | null;
 };
 
 /**
@@ -3839,6 +3869,62 @@ export type PhoneNumberUpdateRequest = {
 };
 
 /**
+ * PlatformConnectionCreate
+ */
+export type PlatformConnectionCreate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Credentials
+     */
+    credentials?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Connection Settings
+     */
+    connection_settings?: {
+        [key: string]: unknown;
+    };
+};
+
+/**
+ * PlatformConnectionUpdate
+ */
+export type PlatformConnectionUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Credentials
+     */
+    credentials?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Connection Settings
+     */
+    connection_settings?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean | null;
+    /**
+     * Revision
+     */
+    revision?: number | null;
+};
+
+/**
  * PlivoConfigurationRequest
  *
  * Request schema for Plivo configuration.
@@ -4389,6 +4475,24 @@ export type ProviderSyncStatus = {
      * Message
      */
     message?: string | null;
+};
+
+/**
+ * ProvisionRequest
+ */
+export type ProvisionRequest = {
+    /**
+     * Organization Id
+     */
+    organization_id: number;
+    /**
+     * Provider
+     */
+    provider?: string | null;
+    /**
+     * Force
+     */
+    force?: boolean;
 };
 
 /**
@@ -6725,6 +6829,14 @@ export type UserResponse = {
      * Provider Id
      */
     provider_id?: string | null;
+    /**
+     * Role
+     */
+    role?: string | null;
+    /**
+     * Staff Role
+     */
+    staff_role?: string | null;
 };
 
 /**
@@ -14093,6 +14205,380 @@ export type PreviewModelConfigurationResponses = {
 
 export type PreviewModelConfigurationResponse = PreviewModelConfigurationResponses[keyof PreviewModelConfigurationResponses];
 
+export type ListProviderConnectionsApiV1PlatformProviderConnectionsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Provider
+         */
+        provider?: string | null;
+        /**
+         * Include Inactive
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/platform/provider-connections';
+};
+
+export type ListProviderConnectionsApiV1PlatformProviderConnectionsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListProviderConnectionsApiV1PlatformProviderConnectionsGetError = ListProviderConnectionsApiV1PlatformProviderConnectionsGetErrors[keyof ListProviderConnectionsApiV1PlatformProviderConnectionsGetErrors];
+
+export type ListProviderConnectionsApiV1PlatformProviderConnectionsGetResponses = {
+    /**
+     * Response List Provider Connections Api V1 Platform Provider Connections Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ListProviderConnectionsApiV1PlatformProviderConnectionsGetResponse = ListProviderConnectionsApiV1PlatformProviderConnectionsGetResponses[keyof ListProviderConnectionsApiV1PlatformProviderConnectionsGetResponses];
+
+export type CreateProviderConnectionApiV1PlatformProviderConnectionsPostData = {
+    body: PlatformConnectionCreate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/platform/provider-connections';
+};
+
+export type CreateProviderConnectionApiV1PlatformProviderConnectionsPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateProviderConnectionApiV1PlatformProviderConnectionsPostError = CreateProviderConnectionApiV1PlatformProviderConnectionsPostErrors[keyof CreateProviderConnectionApiV1PlatformProviderConnectionsPostErrors];
+
+export type CreateProviderConnectionApiV1PlatformProviderConnectionsPostResponses = {
+    /**
+     * Response Create Provider Connection Api V1 Platform Provider Connections Post
+     *
+     * Successful Response
+     */
+    201: {
+        [key: string]: unknown;
+    };
+};
+
+export type CreateProviderConnectionApiV1PlatformProviderConnectionsPostResponse = CreateProviderConnectionApiV1PlatformProviderConnectionsPostResponses[keyof CreateProviderConnectionApiV1PlatformProviderConnectionsPostResponses];
+
+export type DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Connection Uuid
+         */
+        connection_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/platform/provider-connections/{connection_uuid}';
+};
+
+export type DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteError = DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteErrors[keyof DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteErrors];
+
+export type DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteResponse = DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteResponses[keyof DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteResponses];
+
+export type GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Connection Uuid
+         */
+        connection_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/platform/provider-connections/{connection_uuid}';
+};
+
+export type GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetError = GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetErrors[keyof GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetErrors];
+
+export type GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetResponses = {
+    /**
+     * Response Get Provider Connection Api V1 Platform Provider Connections  Connection Uuid  Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetResponse = GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetResponses[keyof GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetResponses];
+
+export type UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchData = {
+    body: PlatformConnectionUpdate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Connection Uuid
+         */
+        connection_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/platform/provider-connections/{connection_uuid}';
+};
+
+export type UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchError = UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchErrors[keyof UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchErrors];
+
+export type UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchResponses = {
+    /**
+     * Response Update Provider Connection Api V1 Platform Provider Connections  Connection Uuid  Patch
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchResponse = UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchResponses[keyof UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchResponses];
+
+export type PendingProvisioningApiV1PlatformProvisioningPendingGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/platform/provisioning/pending';
+};
+
+export type PendingProvisioningApiV1PlatformProvisioningPendingGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PendingProvisioningApiV1PlatformProvisioningPendingGetError = PendingProvisioningApiV1PlatformProvisioningPendingGetErrors[keyof PendingProvisioningApiV1PlatformProvisioningPendingGetErrors];
+
+export type PendingProvisioningApiV1PlatformProvisioningPendingGetResponses = {
+    /**
+     * Response Pending Provisioning Api V1 Platform Provisioning Pending Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type PendingProvisioningApiV1PlatformProvisioningPendingGetResponse = PendingProvisioningApiV1PlatformProvisioningPendingGetResponses[keyof PendingProvisioningApiV1PlatformProvisioningPendingGetResponses];
+
+export type GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/platform/provisioning/{organization_id}';
+};
+
+export type GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetError = GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetErrors[keyof GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetErrors];
+
+export type GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetResponses = {
+    /**
+     * Response Get Provisioning Status Api V1 Platform Provisioning  Organization Id  Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetResponse = GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetResponses[keyof GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetResponses];
+
+export type ProvisionApiV1PlatformProvisioningOrganizationIdPostData = {
+    body: ProvisionRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/platform/provisioning/{organization_id}';
+};
+
+export type ProvisionApiV1PlatformProvisioningOrganizationIdPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProvisionApiV1PlatformProvisioningOrganizationIdPostError = ProvisionApiV1PlatformProvisioningOrganizationIdPostErrors[keyof ProvisionApiV1PlatformProvisioningOrganizationIdPostErrors];
+
+export type ProvisionApiV1PlatformProvisioningOrganizationIdPostResponses = {
+    /**
+     * Response Provision Api V1 Platform Provisioning  Organization Id  Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ProvisionApiV1PlatformProvisioningOrganizationIdPostResponse = ProvisionApiV1PlatformProvisioningOrganizationIdPostResponses[keyof ProvisionApiV1PlatformProvisioningOrganizationIdPostResponses];
+
 export type GetSignedUrlApiV1S3SignedUrlGetData = {
     body?: never;
     headers?: {
@@ -17120,6 +17606,50 @@ export type GetNodeTypeApiV1NodeTypesNameGetResponses = {
 };
 
 export type GetNodeTypeApiV1NodeTypesNameGetResponse = GetNodeTypeApiV1NodeTypesNameGetResponses[keyof GetNodeTypeApiV1NodeTypesNameGetResponses];
+
+export type CreateAgentStreamTokenData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Uuid
+         */
+        workflow_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/agent-stream/{workflow_uuid}/token';
+};
+
+export type CreateAgentStreamTokenErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateAgentStreamTokenError = CreateAgentStreamTokenErrors[keyof CreateAgentStreamTokenErrors];
+
+export type CreateAgentStreamTokenResponses = {
+    /**
+     * Successful Response
+     */
+    200: AgentStreamTokenResponse;
+};
+
+export type CreateAgentStreamTokenResponse = CreateAgentStreamTokenResponses[keyof CreateAgentStreamTokenResponses];
 
 export type HealthApiV1HealthGetData = {
     body?: never;

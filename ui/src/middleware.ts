@@ -27,6 +27,20 @@ const ADMIN_ROUTE_PREFIXES = [
 
 const ADMIN_ROLES = ['owner', 'admin'];
 
+// Platform-staff-only surfaces (RBAC-1). These are not organization-scoped:
+// they configure the platform itself, so the organization role is the wrong
+// question. A client user — who is `owner` of their own organization — must not
+// reach them, and the only cookie signal that separates the two is
+// `staff_role`, written by the backend at login alongside `role`.
+//
+// The API enforces the same rule with a 403
+// (api.services.auth.depends.require_platform_admin); this is the redirect that
+// stops a client from ever seeing the page exist.
+const STAFF_ROUTE_PREFIXES = ['/platform'];
+
+// Where a user with no staff role is sent.
+const NON_STAFF_REDIRECT = '/usage';
+
 // Where a non-admin is sent. Matches getRedirectUrl's client-side split so the
 // two agree on where a non-operator belongs.
 const NON_ADMIN_REDIRECT = '/usage';
@@ -98,6 +112,16 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(NON_ADMIN_REDIRECT, request.url));
   }
 
+  // Staff gate. A known non-staff user is redirected; an *unknown* staff role
+  // (a session cookie written before the staff axis existed) is left alone for
+  // the same reason the role gate fails open — the API re-checks and 403s, and
+  // bouncing an operator to /usage on a guess would be a self-inflicted
+  // lockout.
+  const staffRole = readStaffRole(request);
+  if (isStaffPath(pathname) && staffRole === '') {
+    return NextResponse.redirect(new URL(NON_STAFF_REDIRECT, request.url));
+  }
+
   return NextResponse.next();
 }
 
@@ -111,6 +135,39 @@ function isAdminPath(pathname: string): boolean {
 
 function isAdminRole(role: string | null): boolean {
   return role !== null && ADMIN_ROLES.includes(role);
+}
+
+function isStaffPath(pathname: string): boolean {
+  // Segment-boundary match, not startsWith: `/platform` is staff-only but
+  // `/platform-foo` is not.
+  return STAFF_ROUTE_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+}
+
+/**
+ * The `staff_role` from the session cookie.
+ *
+ * `null` means the cookie carries no such field (a session that predates the
+ * staff axis, or a provider that does not supply one) — the caller must not
+ * read that as "not staff". `''` is the explicit "known not to be staff".
+ */
+function readStaffRole(request: NextRequest): string | null | undefined {
+  const raw = request.cookies.get(OSS_USER_COOKIE)?.value;
+  if (!raw) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && 'staff_role' in parsed) {
+      const staffRole = (parsed as { staff_role?: unknown }).staff_role;
+      return typeof staffRole === 'string' ? staffRole : '';
+    }
+  } catch {
+    // A corrupt user cookie is not a reason to 500 the request; the token check
+    // above already passed, so treat it as "unknown".
+  }
+
+  return null;
 }
 
 function readRole(request: NextRequest): string | null {

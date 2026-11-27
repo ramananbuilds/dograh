@@ -16,6 +16,7 @@ from api.routes.model_connections import router as model_connections_router
 from api.routes.node_types import router as node_types_router
 from api.routes.organization import router as organization_router
 from api.routes.organization_usage import router as organization_usage_router
+from api.routes.platform_providers import router as platform_providers_router
 from api.routes.public_agent import router as public_agent_router
 from api.routes.public_download import router as public_download_router
 from api.routes.public_embed import router as public_embed_router
@@ -53,6 +54,7 @@ router.include_router(credentials_router)
 router.include_router(tool_router)
 router.include_router(organization_router)
 router.include_router(model_connections_router)
+router.include_router(platform_providers_router)
 router.include_router(s3_router)
 router.include_router(service_keys_router)
 router.include_router(organization_usage_router)

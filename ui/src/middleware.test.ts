@@ -144,3 +144,61 @@ describe('middleware role gate', () => {
     expect(response.status).toBe(200);
   });
 });
+
+const STAFF_PATHS = ['/platform', '/platform/provisioning'];
+
+describe('middleware staff gate', () => {
+  it.each(STAFF_PATHS)('redirects a client user away from %s', async (path) => {
+    // A client is `owner` of their own organization, so the org-role gate lets
+    // them through — the staff gate is what stops them.
+    const response = await middleware(
+      makeRequest(path, { id: '1', role: 'owner', staff_role: null }),
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(
+      'https://app.example.com/usage',
+    );
+  });
+
+  it.each(STAFF_PATHS)('lets a superadmin through to %s', async (path) => {
+    const response = await middleware(
+      makeRequest(path, { id: '1', role: 'owner', staff_role: 'superadmin' }),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it.each(['support', 'billing', 'analyst'])(
+    'lets a %s through to /platform (the API decides what they can do)',
+    async (staffRole) => {
+      const response = await middleware(
+        makeRequest('/platform/provisioning', {
+          id: '1',
+          role: 'owner',
+          staff_role: staffRole,
+        }),
+      );
+
+      expect(response.status).toBe(200);
+    },
+  );
+
+  it('leaves a session with no staff_role field alone', async () => {
+    // A cookie written before the staff axis existed must not lock an operator
+    // out; the API re-checks and 403s.
+    const response = await middleware(
+      makeRequest('/platform/provisioning', { id: '1', role: 'owner' }),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it('does not gate a sibling route that merely shares a prefix', async () => {
+    const response = await middleware(
+      makeRequest('/platform-foo', { id: '1', role: 'owner', staff_role: null }),
+    );
+
+    expect(response.status).toBe(200);
+  });
+});

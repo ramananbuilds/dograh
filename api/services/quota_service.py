@@ -34,6 +34,7 @@ from api.services.managed_model_services import (
     uses_managed_model_services_v2,
 )
 from api.services.mps_service_key_client import mps_service_key_client
+from api.services.organization_provisioning import is_organization_provisioned
 
 MINIMUM_DOGRAH_CREDITS_FOR_CALL = 0.10
 
@@ -646,6 +647,25 @@ async def authorize_workflow_run_start(
             has_quota=False,
             error_code="workflow_not_found",
             error_message="Workflow not found",
+        )
+
+    # A self-serve organization is inert until the platform provisions it: it
+    # has no provider connectivity of its own, so letting a run start would
+    # either fail deep in the pipeline or bill the platform's provider account
+    # for a client who has not been set up yet. Checked here, in the one gate
+    # every billable entry point already calls, rather than in each entry point.
+    if not await is_organization_provisioned(organization_id):
+        logger.info(
+            "Workflow start authorization denied: organization {} is not provisioned",
+            organization_id,
+        )
+        return QuotaCheckResult(
+            has_quota=False,
+            error_code="organization_not_provisioned",
+            error_message=(
+                "This workspace has not been provisioned yet. "
+                "Contact the platform operator to enable it."
+            ),
         )
 
     try:
