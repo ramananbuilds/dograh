@@ -1898,3 +1898,75 @@ class OrganizationProvisioningModel(Base):
         default=lambda: datetime.now(UTC),
         onupdate=lambda: datetime.now(UTC),
     )
+
+
+class ProviderPricingModel(Base):
+    """What the platform pays a provider per minute — operator COGS.
+
+    **Never client-facing.** The client price is this multiplied by a quality
+    tier (``api/services/voice_catalog/pricing.py``); the difference is the
+    margin, and no endpoint returns both halves to the same caller
+    (GAP-ANALYSIS §5).
+
+    One row per provider rather than one row per voice: providers bill per
+    minute of audio, not per voice, so a per-voice rate would be fiction that
+    someone eventually has to maintain.
+    """
+
+    __tablename__ = "provider_pricing"
+
+    id = Column(Integer, primary_key=True, index=True)
+    provider = Column(String(64), nullable=False, unique=True, index=True)
+    base_rate_per_minute_usd = Column(Float, nullable=False, default=0.0)
+    notes = Column(Text, nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+
+class VoiceCatalogEntryModel(Base):
+    """One voice a client may choose, at a quality tier.
+
+    The client never sees ``provider`` or ``voice_id``: the provider is the
+    platform's supplier and the voice id is provider-specific, so either would
+    disclose who the platform buys from. The entry's ``uuid`` is the client's
+    handle.
+
+    ``tier`` is a plain string rather than a Postgres enum so that adding a
+    tier is a code change, not an enum migration — same reasoning as
+    ``organization_members.role``.
+    """
+
+    __tablename__ = "voice_catalog_entries"
+
+    id = Column(Integer, primary_key=True, index=True)
+    uuid = Column(
+        String(36), nullable=False, unique=True, default=lambda: str(uuid.uuid4())
+    )
+    provider = Column(String(64), nullable=False, index=True)
+    voice_id = Column(String(128), nullable=False)
+    name = Column(String(128), nullable=False)
+    description = Column(Text, nullable=True)
+    language = Column(String(32), nullable=True, index=True)
+    accent = Column(String(64), nullable=True, index=True)
+    gender = Column(String(32), nullable=True, index=True)
+    age = Column(String(32), nullable=True)
+    use_cases = Column(JSON, nullable=False, default=list)
+    tier = Column(String(16), nullable=False, default="standard", server_default="standard")
+    preview_url = Column(Text, nullable=True)
+    revision = Column(Integer, nullable=False, default=1)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+    __table_args__ = (
+        UniqueConstraint("provider", "voice_id", name="_voice_catalog_entry_uc"),
+    )

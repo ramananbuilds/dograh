@@ -4431,6 +4431,28 @@ export type ProviderConnectionUpdate = {
 };
 
 /**
+ * ProviderPricingUpsert
+ */
+export type ProviderPricingUpsert = {
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Base Rate Per Minute Usd
+     */
+    base_rate_per_minute_usd: number;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean;
+};
+
+/**
  * ProviderSetupChecklist
  *
  * A configuration's setup progress, as computed by its provider.
@@ -6991,6 +7013,110 @@ export type VobizConfigurationRequest = {
      * Vobiz Application ID. The application's answer_url is updated when inbound workflows are attached to numbers on this account. If omitted, an application is auto-created on save and its id is stored on the configuration.
      */
     application_id?: string | null;
+};
+
+/**
+ * VoiceCatalogEntryCreate
+ */
+export type VoiceCatalogEntryCreate = {
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Voice Id
+     */
+    voice_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Tier
+     */
+    tier?: string;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Language
+     */
+    language?: string | null;
+    /**
+     * Accent
+     */
+    accent?: string | null;
+    /**
+     * Gender
+     */
+    gender?: string | null;
+    /**
+     * Age
+     */
+    age?: string | null;
+    /**
+     * Use Cases
+     */
+    use_cases?: Array<string>;
+    /**
+     * Preview Url
+     */
+    preview_url?: string | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean;
+};
+
+/**
+ * VoiceCatalogEntryUpdate
+ */
+export type VoiceCatalogEntryUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Tier
+     */
+    tier?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Language
+     */
+    language?: string | null;
+    /**
+     * Accent
+     */
+    accent?: string | null;
+    /**
+     * Gender
+     */
+    gender?: string | null;
+    /**
+     * Age
+     */
+    age?: string | null;
+    /**
+     * Use Cases
+     */
+    use_cases?: Array<string> | null;
+    /**
+     * Preview Url
+     */
+    preview_url?: string | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean | null;
+    /**
+     * Revision
+     */
+    revision?: number | null;
 };
 
 /**
@@ -14578,6 +14704,468 @@ export type ProvisionApiV1PlatformProvisioningOrganizationIdPostResponses = {
 };
 
 export type ProvisionApiV1PlatformProvisioningOrganizationIdPostResponse = ProvisionApiV1PlatformProvisioningOrganizationIdPostResponses[keyof ProvisionApiV1PlatformProvisioningOrganizationIdPostResponses];
+
+export type GetClientCatalogApiV1VoiceCatalogGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Language
+         */
+        language?: string | null;
+        /**
+         * Gender
+         */
+        gender?: string | null;
+        /**
+         * Accent
+         */
+        accent?: string | null;
+        /**
+         * Tier
+         */
+        tier?: string | null;
+        /**
+         * Use Case
+         */
+        use_case?: string | null;
+        /**
+         * Search
+         */
+        search?: string | null;
+    };
+    url: '/api/v1/voice-catalog';
+};
+
+export type GetClientCatalogApiV1VoiceCatalogGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetClientCatalogApiV1VoiceCatalogGetError = GetClientCatalogApiV1VoiceCatalogGetErrors[keyof GetClientCatalogApiV1VoiceCatalogGetErrors];
+
+export type GetClientCatalogApiV1VoiceCatalogGetResponses = {
+    /**
+     * Response Get Client Catalog Api V1 Voice Catalog Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type GetClientCatalogApiV1VoiceCatalogGetResponse = GetClientCatalogApiV1VoiceCatalogGetResponses[keyof GetClientCatalogApiV1VoiceCatalogGetResponses];
+
+export type GetCatalogFacetsApiV1VoiceCatalogFacetsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice-catalog/facets';
+};
+
+export type GetCatalogFacetsApiV1VoiceCatalogFacetsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetCatalogFacetsApiV1VoiceCatalogFacetsGetError = GetCatalogFacetsApiV1VoiceCatalogFacetsGetErrors[keyof GetCatalogFacetsApiV1VoiceCatalogFacetsGetErrors];
+
+export type GetCatalogFacetsApiV1VoiceCatalogFacetsGetResponses = {
+    /**
+     * Response Get Catalog Facets Api V1 Voice Catalog Facets Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: Array<string>;
+    };
+};
+
+export type GetCatalogFacetsApiV1VoiceCatalogFacetsGetResponse = GetCatalogFacetsApiV1VoiceCatalogFacetsGetResponses[keyof GetCatalogFacetsApiV1VoiceCatalogFacetsGetResponses];
+
+export type ListPricingApiV1VoiceCatalogAdminPricingGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/pricing';
+};
+
+export type ListPricingApiV1VoiceCatalogAdminPricingGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListPricingApiV1VoiceCatalogAdminPricingGetError = ListPricingApiV1VoiceCatalogAdminPricingGetErrors[keyof ListPricingApiV1VoiceCatalogAdminPricingGetErrors];
+
+export type ListPricingApiV1VoiceCatalogAdminPricingGetResponses = {
+    /**
+     * Response List Pricing Api V1 Voice Catalog Admin Pricing Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ListPricingApiV1VoiceCatalogAdminPricingGetResponse = ListPricingApiV1VoiceCatalogAdminPricingGetResponses[keyof ListPricingApiV1VoiceCatalogAdminPricingGetResponses];
+
+export type UpsertPricingApiV1VoiceCatalogAdminPricingPutData = {
+    body: ProviderPricingUpsert;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/pricing';
+};
+
+export type UpsertPricingApiV1VoiceCatalogAdminPricingPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpsertPricingApiV1VoiceCatalogAdminPricingPutError = UpsertPricingApiV1VoiceCatalogAdminPricingPutErrors[keyof UpsertPricingApiV1VoiceCatalogAdminPricingPutErrors];
+
+export type UpsertPricingApiV1VoiceCatalogAdminPricingPutResponses = {
+    /**
+     * Response Upsert Pricing Api V1 Voice Catalog Admin Pricing Put
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type UpsertPricingApiV1VoiceCatalogAdminPricingPutResponse = UpsertPricingApiV1VoiceCatalogAdminPricingPutResponses[keyof UpsertPricingApiV1VoiceCatalogAdminPricingPutResponses];
+
+export type DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Provider
+         */
+        provider: string;
+    };
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/pricing/{provider}';
+};
+
+export type DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteError = DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteErrors[keyof DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteErrors];
+
+export type DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteResponse = DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteResponses[keyof DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteResponses];
+
+export type GetTiersApiV1VoiceCatalogAdminTiersGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/tiers';
+};
+
+export type GetTiersApiV1VoiceCatalogAdminTiersGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetTiersApiV1VoiceCatalogAdminTiersGetError = GetTiersApiV1VoiceCatalogAdminTiersGetErrors[keyof GetTiersApiV1VoiceCatalogAdminTiersGetErrors];
+
+export type GetTiersApiV1VoiceCatalogAdminTiersGetResponses = {
+    /**
+     * Response Get Tiers Api V1 Voice Catalog Admin Tiers Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type GetTiersApiV1VoiceCatalogAdminTiersGetResponse = GetTiersApiV1VoiceCatalogAdminTiersGetResponses[keyof GetTiersApiV1VoiceCatalogAdminTiersGetResponses];
+
+export type ListEntriesApiV1VoiceCatalogAdminEntriesGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/entries';
+};
+
+export type ListEntriesApiV1VoiceCatalogAdminEntriesGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListEntriesApiV1VoiceCatalogAdminEntriesGetError = ListEntriesApiV1VoiceCatalogAdminEntriesGetErrors[keyof ListEntriesApiV1VoiceCatalogAdminEntriesGetErrors];
+
+export type ListEntriesApiV1VoiceCatalogAdminEntriesGetResponses = {
+    /**
+     * Response List Entries Api V1 Voice Catalog Admin Entries Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ListEntriesApiV1VoiceCatalogAdminEntriesGetResponse = ListEntriesApiV1VoiceCatalogAdminEntriesGetResponses[keyof ListEntriesApiV1VoiceCatalogAdminEntriesGetResponses];
+
+export type CreateEntryApiV1VoiceCatalogAdminEntriesPostData = {
+    body: VoiceCatalogEntryCreate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/entries';
+};
+
+export type CreateEntryApiV1VoiceCatalogAdminEntriesPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateEntryApiV1VoiceCatalogAdminEntriesPostError = CreateEntryApiV1VoiceCatalogAdminEntriesPostErrors[keyof CreateEntryApiV1VoiceCatalogAdminEntriesPostErrors];
+
+export type CreateEntryApiV1VoiceCatalogAdminEntriesPostResponses = {
+    /**
+     * Response Create Entry Api V1 Voice Catalog Admin Entries Post
+     *
+     * Successful Response
+     */
+    201: {
+        [key: string]: unknown;
+    };
+};
+
+export type CreateEntryApiV1VoiceCatalogAdminEntriesPostResponse = CreateEntryApiV1VoiceCatalogAdminEntriesPostResponses[keyof CreateEntryApiV1VoiceCatalogAdminEntriesPostResponses];
+
+export type DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Entry Uuid
+         */
+        entry_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/entries/{entry_uuid}';
+};
+
+export type DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteError = DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteErrors[keyof DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteErrors];
+
+export type DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteResponse = DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteResponses[keyof DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteResponses];
+
+export type UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchData = {
+    body: VoiceCatalogEntryUpdate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Entry Uuid
+         */
+        entry_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/entries/{entry_uuid}';
+};
+
+export type UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchError = UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchErrors[keyof UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchErrors];
+
+export type UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchResponses = {
+    /**
+     * Response Update Entry Api V1 Voice Catalog Admin Entries  Entry Uuid  Patch
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchResponse = UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchResponses[keyof UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchResponses];
 
 export type GetSignedUrlApiV1S3SignedUrlGetData = {
     body?: never;

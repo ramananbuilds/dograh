@@ -30,6 +30,7 @@ from api.routes.tool import router as tool_router
 from api.routes.tts_cache import router as tts_cache_router
 from api.routes.turn_credentials import router as turn_credentials_router
 from api.routes.user import router as user_router
+from api.routes.voice_catalog import router as voice_catalog_router
 from api.routes.webrtc_signaling import router as webrtc_signaling_router
 from api.routes.workflow import router as workflow_router
 from api.routes.workflow_builder import router as workflow_builder_router
@@ -55,6 +56,7 @@ router.include_router(tool_router)
 router.include_router(organization_router)
 router.include_router(model_connections_router)
 router.include_router(platform_providers_router)
+router.include_router(voice_catalog_router)
 router.include_router(s3_router)
 router.include_router(service_keys_router)
 router.include_router(organization_usage_router)
