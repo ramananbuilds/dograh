@@ -23,10 +23,11 @@ describe('ClientNav', () => {
     expect(within(nav).getByRole('link', { name: /Dashboard/i })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: /Voice catalog/i })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: /Agents/i })).toBeTruthy();
+    expect(within(nav).getByRole('link', { name: /Templates/i })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: /Campaigns/i })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: /Usage/i })).toBeTruthy();
-    // Five, not six: the wordmark is outside the nav.
-    expect(within(nav).getAllByRole('link')).toHaveLength(5);
+    // Six, not seven: the wordmark is outside the nav.
+    expect(within(nav).getAllByRole('link')).toHaveLength(6);
   });
 
   it('never shows an operator destination', () => {

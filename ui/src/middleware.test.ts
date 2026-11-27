@@ -40,6 +40,10 @@ const ADMIN_PATHS = [
   '/api-keys',
   '/settings',
   '/superadmin',
+  // Phase 7 redaction: operator infrastructure a client must not reach.
+  '/recordings',
+  '/tools',
+  '/tts-cache',
 ];
 
 describe('middleware role gate', () => {

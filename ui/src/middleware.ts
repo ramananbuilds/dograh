@@ -23,6 +23,13 @@ const ADMIN_ROUTE_PREFIXES = [
   '/api-keys',
   '/settings',
   '/superadmin',
+  // Operator infrastructure a client has no use for and must not see
+  // (CLIENT-PORTAL-GAP-ANALYSIS.md §4, §5). Recordings carry the TTS cache tab;
+  // tools can embed credentials; the cache is a platform concern. A client's
+  // own recordings are reached through their agent, not through here.
+  '/recordings',
+  '/tools',
+  '/tts-cache',
 ];
 
 const ADMIN_ROLES = ['owner', 'admin'];
