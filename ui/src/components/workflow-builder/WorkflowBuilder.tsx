@@ -15,6 +15,7 @@ import { QuestionCards } from '@/components/workflow-builder/QuestionCards';
 import { ToolApprovalCard } from '@/components/workflow-builder/ToolApprovalCard';
 import { useBuilderExecution } from '@/components/workflow-builder/useBuilderExecution';
 import { PostHogEvent } from '@/constants/posthog-events';
+import { useEditorBasePath } from '@/context/useEditorBasePath';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
 
@@ -27,6 +28,7 @@ type WorkflowBuilderProps = {
 
 export function WorkflowBuilder({ workflowId, disabled = false, onSaved, onBusyChange }: WorkflowBuilderProps) {
     const router = useRouter();
+    const basePath = useEditorBasePath();
     const { user, loading: authLoading, getAccessToken } = useAuth();
     const organization = user && ('selectedTeam' in user ? user.selectedTeam?.id : 'organizationId' in user ? user.organizationId : '');
     const [session, setSession] = useState<BuilderSession | null>(null);
@@ -181,7 +183,7 @@ export function WorkflowBuilder({ workflowId, disabled = false, onSaved, onBusyC
         setSaving(true); setError(null);
         try {
             const id = await persistProposal(session);
-            router.push(`/workflow/${id}?view=builder`);
+            router.push(`${basePath}/${id}?view=builder`);
         } catch (err) { setError(err instanceof Error ? err.message : 'Could not prepare the agent.'); }
         finally { setSaving(false); }
     };
