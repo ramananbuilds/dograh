@@ -62,9 +62,16 @@ async def is_organization_provisioned(organization_id: int) -> bool:
     as "not provisioned", which would be a lie and would block a paying
     customer. On failure it returns ``True`` and lets the rest of the quota
     gate — which does fail closed — make the decision.
+
+    **Only an explicit provisioning record can deny.** An organisation with no
+    row at all predates the client portal (or is a plain self-hosted install
+    that will never be provisioned), and treating "no row" as "pending" would
+    block every existing deployment the moment this shipped. So the gate is
+    opt-in: no record means allowed, ``pending``/``failed`` means blocked, and
+    only ``provisioned`` is an explicit yes.
     """
     try:
-        return await db_client.is_provisioned(organization_id)
+        return await db_client.is_provisioning_gated(organization_id)
     except Exception:
         logger.opt(exception=True).warning(
             "Failed to read provisioning state for organization {}; allowing the "

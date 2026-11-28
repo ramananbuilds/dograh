@@ -47,6 +47,19 @@ class OrganizationProvisioningClient(BaseDBClient):
             STATUS_PROVISIONED
         )
 
+    async def is_provisioning_gated(self, organization_id: int) -> bool:
+        """Whether the provisioning gate applies to this organization.
+
+        Opt-in: an organisation with **no** provisioning record is not gated,
+        because orgs that predate the client portal — and plain self-hosted
+        installs that will never be provisioned — must keep working. Only an
+        explicit ``pending`` or ``failed`` record blocks; ``provisioned`` allows.
+        """
+        row = await self.get_organization_provisioning(organization_id)
+        if row is None:
+            return True
+        return row.status == STATUS_PROVISIONED
+
     async def list_provisioning_states(self) -> list[OrganizationProvisioningModel]:
         async with self.async_session() as session:
             result = await session.execute(

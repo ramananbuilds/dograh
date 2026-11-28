@@ -467,7 +467,8 @@ async def test_recovery_retries_only_failed_steps(
     monkeypatch.setattr(workflow_completion, "db_client", client)
     monkeypatch.setattr(workflow_completion, "run_final_extraction", AsyncMock())
     operations = {
-        step: AsyncMock() for step in ("disposition", "integrations", "billing", "pbx")
+        step: AsyncMock()
+        for step in ("disposition", "integrations", "billing", "pbx", "metering")
     }
     monkeypatch.setattr(client, "add_call_disposition_code", operations["disposition"])
     for step, function in (
@@ -476,6 +477,8 @@ async def test_recovery_retries_only_failed_steps(
         ("pbx", "sync_external_pbx_call_record"),
     ):
         monkeypatch.setattr(workflow_completion, function, operations[step])
+    # Phase 4 added the local-ledger metering step.
+    monkeypatch.setattr(workflow_completion, "record_run_usage", operations["metering"])
     operations[failed_step].side_effect = TimeoutError("Temporarily unavailable")
     with pytest.raises(
         RuntimeError, match=f"Workflow completion failed: {failed_step}"

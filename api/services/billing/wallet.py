@@ -63,6 +63,12 @@ async def get_balance_micros(organization_id: int) -> int:
 async def has_wallet_balance(organization_id: int) -> bool:
     """Whether the org may start a new billable call.
 
+    **Opt-in, like the provisioning gate:** an organisation with no wallet row
+    is not gated. Orgs that predate local billing — and self-hosted installs
+    that will never use it — must keep working, so "no wallet" means allowed
+    rather than "zero balance". Once a wallet exists (created by the signup
+    grant or an admin top-up), the balance is enforced.
+
     Fails **open** on error: a database hiccup must not be reported to a paying
     client as "no money". The authoritative check is the debit at completion,
     which cannot take the balance below zero — so failing open here risks a
@@ -70,7 +76,10 @@ async def has_wallet_balance(organization_id: int) -> bool:
     customer's call over a transient read error. The first is the smaller harm.
     """
     try:
-        return await get_balance_micros(organization_id) > ZERO_THRESHOLD_MICROS
+        wallet = await get_wallet(organization_id)
+        if wallet is None:
+            return True
+        return int(wallet.balance_micros or 0) > ZERO_THRESHOLD_MICROS
     except Exception:
         logger.opt(exception=True).warning(
             "Could not read the wallet for org {}; allowing the run to start",
