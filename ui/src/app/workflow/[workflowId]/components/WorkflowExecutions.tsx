@@ -203,6 +203,10 @@ export function WorkflowExecutions({ workflowId, searchParams }: WorkflowExecuti
                 onSort={handleSort}
                 workflowId={workflowId}
                 onReload={handleReload}
+                // Keep run links on whichever shell is hosting this table. The
+                // client portal mounts it under /client/agents, where the run
+                // detail route lives; the operator's default is unchanged.
+                runBasePath={basePath}
             />
         </PageShell>
     );

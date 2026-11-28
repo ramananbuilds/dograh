@@ -27,6 +27,8 @@ import {
 } from "@/components/ui/popover";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useUnsavedChangesContext } from "@/context/UnsavedChangesContext";
+import { useEditorBasePath } from '@/context/useEditorBasePath';
+import { isAdminRole, useRole } from '@/lib/auth/roles';
 import { copyTextToClipboard } from "@/lib/clipboard";
 
 import { PublishWorkflowPopover } from "./PublishWorkflowPopover";
@@ -75,6 +77,7 @@ export const WorkflowEditorHeader = ({
     renameWorkflow,
 }: WorkflowEditorHeaderProps) => {
     const router = useRouter();
+    const basePath = useEditorBasePath();
     // Leaving the editor with unsaved settings asks first.
     const { confirmNavigate } = useUnsavedChangesContext();
     const { toggleSidebar } = useSidebar();
@@ -94,6 +97,11 @@ export const WorkflowEditorHeader = ({
     const renameButtonRef = useRef<HTMLButtonElement>(null);
 
     const hasValidationErrors = workflowValidationErrors.length > 0;
+    // The phone-call test needs a telephony configuration, which only an
+    // operator may read or change (api/routes/organization.py is gated with
+    // require_org_admin). A client would get a 403 from the first request, so
+    // the button is hidden rather than offered and refused.
+    const { role } = useRole();
     const isCallDisabled = isDirty || hasValidationErrors || savingSettings;
 
     const handleSave = async () => {
@@ -103,7 +111,7 @@ export const WorkflowEditorHeader = ({
     };
 
     const handleBack = () => {
-        confirmNavigate(() => router.push("/workflow"));
+        confirmNavigate(() => router.push(basePath));
     };
 
     const handleDuplicate = async () => {
@@ -120,7 +128,7 @@ export const WorkflowEditorHeader = ({
         try {
             const { data } = await promise;
             if (data?.id) {
-                confirmNavigate(() => router.push(`/workflow/${data.id}`));
+                confirmNavigate(() => router.push(`${basePath}/${data.id}`));
             }
         } finally {
             setDuplicating(false);
@@ -385,7 +393,7 @@ export const WorkflowEditorHeader = ({
                     />
                 )}
 
-                {!isViewingHistoricalVersion && (
+                {!isViewingHistoricalVersion && isAdminRole(role) && (
                     <Button
                         variant="outline"
                         className="flex items-center gap-2 bg-transparent border-[#3a3a3a] hover:bg-[#2a2a2a] text-white"
@@ -437,7 +445,7 @@ export const WorkflowEditorHeader = ({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="bg-[#1a1a1a] border-[#3a3a3a]">
                         <DropdownMenuItem
-                            onClick={() => confirmNavigate(() => router.push(`/workflow/${workflowId}/runs`))}
+                            onClick={() => confirmNavigate(() => router.push(`${basePath}/${workflowId}/runs`))}
                             className="text-white hover:bg-[#2a2a2a] cursor-pointer"
                         >
                             <History className="w-4 h-4 mr-2" />
