@@ -90,9 +90,7 @@ async def provisioning_status(organization_id: int) -> dict[str, Any]:
         "status": status,
         "detail": row.detail if row else None,
         "provisioned_at": (
-            row.provisioned_at.isoformat()
-            if row and row.provisioned_at
-            else None
+            row.provisioned_at.isoformat() if row and row.provisioned_at else None
         ),
         "available_providers": await available_platform_providers(),
     }
@@ -124,9 +122,7 @@ async def provision_organization(
                 "Platform providers, then retry."
             ),
         )
-        raise ProvisioningError(
-            "No active platform provider connection is configured."
-        )
+        raise ProvisioningError("No active platform provider connection is configured.")
 
     chosen = provider or providers[0]
     if chosen not in providers:

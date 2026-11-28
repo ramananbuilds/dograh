@@ -19,7 +19,7 @@ from typing import Any, Protocol
 import httpx
 from loguru import logger
 
-from api.constants import ERPNext_API_URL, ERPNext_API_KEY, ERPNext_API_SECRET
+from api.constants import ERPNext_API_KEY, ERPNext_API_SECRET, ERPNext_API_URL
 
 
 @dataclass(frozen=True)

@@ -77,8 +77,9 @@ def upgrade() -> None:
         "staff_members",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("user_id", sa.Integer(), nullable=False),
-        sa.Column("staff_role", sa.String(length=16), server_default="analyst",
-                  nullable=False),
+        sa.Column(
+            "staff_role", sa.String(length=16), server_default="analyst", nullable=False
+        ),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("revoked_at", sa.DateTime(timezone=True), nullable=True),
@@ -86,9 +87,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("user_id"),
     )
-    op.create_index(
-        op.f("ix_staff_members_id"), "staff_members", ["id"], unique=False
-    )
+    op.create_index(op.f("ix_staff_members_id"), "staff_members", ["id"], unique=False)
     op.create_index(
         op.f("ix_staff_members_user_id"),
         "staff_members",
@@ -100,8 +99,9 @@ def upgrade() -> None:
         "organization_provisioning",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("organization_id", sa.Integer(), nullable=False),
-        sa.Column("status", sa.String(length=16), server_default="pending",
-                  nullable=False),
+        sa.Column(
+            "status", sa.String(length=16), server_default="pending", nullable=False
+        ),
         sa.Column("detail", sa.Text(), nullable=True),
         sa.Column("provisioned_by", sa.Integer(), nullable=True),
         sa.Column("provisioned_at", sa.DateTime(timezone=True), nullable=True),
@@ -142,8 +142,7 @@ def upgrade() -> None:
     )
     now = sa.func.now()
     op.execute(
-        sa.insert(OrganizationProvisioningModelProxy)
-        .from_select(
+        sa.insert(OrganizationProvisioningModelProxy).from_select(
             ["organization_id", "status", "detail", "created_at", "updated_at"],
             sa.select(
                 orgs.c.id,

@@ -34,12 +34,16 @@ class AgentStreamSecretClient(BaseDBClient):
         """Insert or replace the secret for ``workflow_id``."""
         async with self.async_session() as session:
             existing = (
-                await session.execute(
-                    select(AgentStreamSecretModel).where(
-                        AgentStreamSecretModel.workflow_id == workflow_id
+                (
+                    await session.execute(
+                        select(AgentStreamSecretModel).where(
+                            AgentStreamSecretModel.workflow_id == workflow_id
+                        )
                     )
                 )
-            ).scalars().first()
+                .scalars()
+                .first()
+            )
 
             if existing is None:
                 existing = AgentStreamSecretModel(

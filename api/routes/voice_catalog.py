@@ -14,7 +14,7 @@ a price, so there is no way to store one that disagrees with the formula.
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from api.db import db_client
@@ -159,9 +159,7 @@ async def upsert_pricing(
 
 
 @router.delete("/admin/pricing/{provider}", status_code=204)
-async def delete_pricing(
-    provider: str, _user: UserModel = PlatformAdmin
-) -> Response:
+async def delete_pricing(provider: str, _user: UserModel = PlatformAdmin) -> Response:
     if not await db_client.delete_provider_pricing(provider):
         raise HTTPException(status_code=404, detail="Provider pricing not found")
     return Response(status_code=204)

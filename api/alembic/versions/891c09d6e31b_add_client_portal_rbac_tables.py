@@ -96,9 +96,7 @@ def downgrade() -> None:
     op.drop_index(
         op.f("ix_agent_stream_secrets_workflow_id"), table_name="agent_stream_secrets"
     )
-    op.drop_index(
-        op.f("ix_agent_stream_secrets_id"), table_name="agent_stream_secrets"
-    )
+    op.drop_index(op.f("ix_agent_stream_secrets_id"), table_name="agent_stream_secrets")
     op.drop_table("agent_stream_secrets")
 
     op.drop_index(
@@ -108,7 +106,5 @@ def downgrade() -> None:
         op.f("ix_organization_members_organization_id"),
         table_name="organization_members",
     )
-    op.drop_index(
-        op.f("ix_organization_members_id"), table_name="organization_members"
-    )
+    op.drop_index(op.f("ix_organization_members_id"), table_name="organization_members")
     op.drop_table("organization_members")

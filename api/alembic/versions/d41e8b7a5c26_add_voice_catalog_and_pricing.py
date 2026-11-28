@@ -35,9 +35,7 @@ def upgrade() -> None:
         "provider_pricing",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("provider", sa.String(length=64), nullable=False),
-        sa.Column(
-            "base_rate_per_minute_usd", sa.Float(), nullable=False
-        ),
+        sa.Column("base_rate_per_minute_usd", sa.Float(), nullable=False),
         sa.Column("notes", sa.Text(), nullable=True),
         sa.Column("is_active", sa.Boolean(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
@@ -78,9 +76,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("uuid"),
-        sa.UniqueConstraint(
-            "provider", "voice_id", name="_voice_catalog_entry_uc"
-        ),
+        sa.UniqueConstraint("provider", "voice_id", name="_voice_catalog_entry_uc"),
     )
     op.create_index(
         op.f("ix_voice_catalog_entries_id"),
@@ -136,8 +132,6 @@ def downgrade() -> None:
     )
     op.drop_table("voice_catalog_entries")
 
-    op.drop_index(
-        op.f("ix_provider_pricing_provider"), table_name="provider_pricing"
-    )
+    op.drop_index(op.f("ix_provider_pricing_provider"), table_name="provider_pricing")
     op.drop_index(op.f("ix_provider_pricing_id"), table_name="provider_pricing")
     op.drop_table("provider_pricing")

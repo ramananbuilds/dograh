@@ -12,7 +12,6 @@ from api.schemas.service_key import (
 )
 from api.services.auth.depends import (
     get_service_key_user,
-    get_user,
     require_org_admin,
 )
 from api.services.mps_service_key_client import mps_service_key_client

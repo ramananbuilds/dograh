@@ -43,12 +43,12 @@ async def _resolve_price(run: Any) -> dict[str, Any]:
     if not entry_uuid:
         return {"entry": None, "price_per_minute_usd": 0.0}
 
-    entry = await db_client.get_voice_catalog_entry(
-        str(entry_uuid), active_only=False
-    )
+    entry = await db_client.get_voice_catalog_entry(str(entry_uuid), active_only=False)
     if entry is None:
         logger.warning(
-            "Run {} names unknown catalog entry {}", getattr(run, "id", None), entry_uuid
+            "Run {} names unknown catalog entry {}",
+            getattr(run, "id", None),
+            entry_uuid,
         )
         return {"entry": None, "price_per_minute_usd": 0.0}
 
@@ -130,9 +130,7 @@ async def record_run_usage(workflow_run_id: int) -> None:
         )
         await _record_zero_cost_row(workflow_run_id, exc)
     except Exception:
-        logger.opt(exception=True).error(
-            "Metering failed for run {}", workflow_run_id
-        )
+        logger.opt(exception=True).error("Metering failed for run {}", workflow_run_id)
 
 
 async def _organization_id_for_run(run: Any) -> int | None:

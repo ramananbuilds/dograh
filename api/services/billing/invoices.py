@@ -24,7 +24,9 @@ STATUS_PAID = "paid"
 STATUS_VOID = "void"
 
 
-def _period_bounds(period_start: datetime, period_end: datetime) -> tuple[datetime, datetime]:
+def _period_bounds(
+    period_start: datetime, period_end: datetime
+) -> tuple[datetime, datetime]:
     return period_start, period_end
 
 
@@ -86,9 +88,7 @@ async def build_invoice(
 async def list_invoices(
     organization_id: int, *, status: str | None = None
 ) -> list[InvoiceModel]:
-    stmt = select(InvoiceModel).where(
-        InvoiceModel.organization_id == organization_id
-    )
+    stmt = select(InvoiceModel).where(InvoiceModel.organization_id == organization_id)
     if status:
         stmt = stmt.where(InvoiceModel.status == status)
     stmt = stmt.order_by(InvoiceModel.id.desc())

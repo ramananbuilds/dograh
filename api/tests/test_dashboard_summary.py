@@ -8,7 +8,6 @@ import uuid
 
 import pytest
 
-from api.db.models import WorkflowModel, WorkflowRunModel
 from api.enums import WorkflowRunState
 from api.services.billing.wallet import debit_for_run, ensure_wallet
 from api.services.dashboard.summary import build_summary

@@ -198,10 +198,22 @@ async def test_search_matches_name_and_description(db_session):
 @pytest.mark.asyncio
 async def test_facets_are_derived_from_the_active_entries(db_session):
     await _price(db_session, "elevenlabs", 0.10)
-    await _entry(db_session, voice_id="v1", language="en", accent="american",
-                 gender="female", use_cases=["receptionist", "sales"])
-    await _entry(db_session, voice_id="v2", language="hi", accent="hindi",
-                 gender="male", use_cases=["sales"])
+    await _entry(
+        db_session,
+        voice_id="v1",
+        language="en",
+        accent="american",
+        gender="female",
+        use_cases=["receptionist", "sales"],
+    )
+    await _entry(
+        db_session,
+        voice_id="v2",
+        language="hi",
+        accent="hindi",
+        gender="male",
+        use_cases=["sales"],
+    )
 
     facets = await catalog_facets()
 

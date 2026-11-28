@@ -714,9 +714,7 @@ async def create_telephony_configuration(
 @router.get(
     "/telephony-configs/{config_id}", response_model=TelephonyConfigurationDetail
 )
-async def get_telephony_configuration_by_id(
-    config_id: int, user: OrgAdmin
-):
+async def get_telephony_configuration_by_id(config_id: int, user: OrgAdmin):
     if not user.selected_organization_id:
         raise HTTPException(status_code=400, detail="No organization selected")
 
@@ -821,9 +819,7 @@ async def set_default_outbound(config_id: int, user: OrgAdmin):
     "/telephony-configs/{config_id}/reactivate",
     response_model=TelephonyConfigurationDetail,
 )
-async def reactivate_telephony_configuration(
-    config_id: int, user: OrgAdmin
-):
+async def reactivate_telephony_configuration(config_id: int, user: OrgAdmin):
     """Clear the inactive flag so connection workers pick the config up again.
 
     A config is deactivated automatically when it keeps failing to connect, and
@@ -848,9 +844,7 @@ async def reactivate_telephony_configuration(
 
 
 @router.delete("/telephony-configs/{config_id}")
-async def delete_telephony_configuration(
-    config_id: int, user: OrgAdmin
-):
+async def delete_telephony_configuration(config_id: int, user: OrgAdmin):
     if not user.selected_organization_id:
         raise HTTPException(status_code=400, detail="No organization selected")
 
@@ -1113,9 +1107,7 @@ async def update_telephony_trunk(
 
 
 @router.delete("/telephony-configs/{config_id}/trunks/{trunk_id}")
-async def delete_telephony_trunk(
-    config_id: int, trunk_id: int, user: OrgAdmin
-):
+async def delete_telephony_trunk(config_id: int, trunk_id: int, user: OrgAdmin):
     if not user.selected_organization_id:
         raise HTTPException(status_code=400, detail="No organization selected")
 

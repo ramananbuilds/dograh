@@ -101,9 +101,7 @@ class PlatformProviderConnectionClient(BaseDBClient):
             await session.refresh(row)
             return row
 
-    async def delete_platform_provider_connection(
-        self, connection_uuid: str
-    ) -> bool:
+    async def delete_platform_provider_connection(self, connection_uuid: str) -> bool:
         """Hard-delete a platform connection.
 
         Platform connections are operator-owned configuration with no

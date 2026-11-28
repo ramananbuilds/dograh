@@ -77,9 +77,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("workflow_run_id"),
     )
-    op.create_index(
-        op.f("ix_usage_events_id"), "usage_events", ["id"], unique=False
-    )
+    op.create_index(op.f("ix_usage_events_id"), "usage_events", ["id"], unique=False)
     op.create_index(
         op.f("ix_usage_events_organization_id"),
         "usage_events",
@@ -125,9 +123,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["requested_by"], ["users.id"]),
         sa.ForeignKeyConstraint(["decided_by"], ["users.id"]),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint(
-            "organization_id", "reference", name="_top_up_request_uc"
-        ),
+        sa.UniqueConstraint("organization_id", "reference", name="_top_up_request_uc"),
     )
     op.create_index(
         op.f("ix_top_up_requests_id"), "top_up_requests", ["id"], unique=False
@@ -181,9 +177,7 @@ def upgrade() -> None:
         ["invoice_number"],
         unique=True,
     )
-    op.create_index(
-        op.f("ix_invoices_status"), "invoices", ["status"], unique=False
-    )
+    op.create_index(op.f("ix_invoices_status"), "invoices", ["status"], unique=False)
 
 
 def downgrade() -> None:
@@ -202,12 +196,8 @@ def downgrade() -> None:
 
     op.drop_index(op.f("ix_usage_events_created_at"), table_name="usage_events")
     op.drop_index(op.f("ix_usage_events_workflow_id"), table_name="usage_events")
-    op.drop_index(
-        op.f("ix_usage_events_workflow_run_id"), table_name="usage_events"
-    )
-    op.drop_index(
-        op.f("ix_usage_events_organization_id"), table_name="usage_events"
-    )
+    op.drop_index(op.f("ix_usage_events_workflow_run_id"), table_name="usage_events")
+    op.drop_index(op.f("ix_usage_events_organization_id"), table_name="usage_events")
     op.drop_index(op.f("ix_usage_events_id"), table_name="usage_events")
     op.drop_table("usage_events")
 

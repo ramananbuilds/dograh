@@ -10,6 +10,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import select
 
 from api.db.models import InvoiceModel, UsageEventModel
 from api.services.billing import invoices as invoice_service
@@ -21,7 +22,6 @@ from api.services.billing.wallet import (
     get_balance_micros,
     list_ledger,
 )
-from sqlalchemy import select
 
 
 async def _org(db_session, suffix: str):
@@ -57,7 +57,9 @@ async def test_invoice_sums_the_ledger_for_the_period(db_session):
     await debit_for_run(org.id, workflow_run_id=None, cost_micros=100_000)
     await debit_for_run(org.id, workflow_run_id=None, cost_micros=50_000)
 
-    invoice = await invoice_service.build_invoice(org.id, period_start=start, period_end=end)
+    invoice = await invoice_service.build_invoice(
+        org.id, period_start=start, period_end=end
+    )
 
     assert invoice.subtotal_micros == 150_000
     assert invoice.total_micros == 150_000
@@ -76,7 +78,9 @@ async def test_invoice_excludes_credits(db_session):
     await credit_micros(org.id, 900_000)
     await debit_for_run(org.id, workflow_run_id=None, cost_micros=10_000)
 
-    invoice = await invoice_service.build_invoice(org.id, period_start=start, period_end=end)
+    invoice = await invoice_service.build_invoice(
+        org.id, period_start=start, period_end=end
+    )
 
     assert invoice.subtotal_micros == 10_000
 
@@ -87,7 +91,9 @@ async def test_empty_period_still_produces_a_zero_invoice(db_session):
     org = await _org(db_session, "empty")
     start, end = _period()
 
-    invoice = await invoice_service.build_invoice(org.id, period_start=start, period_end=end)
+    invoice = await invoice_service.build_invoice(
+        org.id, period_start=start, period_end=end
+    )
 
     assert invoice.subtotal_micros == 0
     assert invoice.status == "open"
@@ -98,8 +104,12 @@ async def test_invoice_numbers_are_unique_and_sequential(db_session):
     org = await _org(db_session, "numbers")
     start, end = _period()
 
-    first = await invoice_service.build_invoice(org.id, period_start=start, period_end=end)
-    second = await invoice_service.build_invoice(org.id, period_start=start, period_end=end)
+    first = await invoice_service.build_invoice(
+        org.id, period_start=start, period_end=end
+    )
+    second = await invoice_service.build_invoice(
+        org.id, period_start=start, period_end=end
+    )
 
     assert first.invoice_number != second.invoice_number
     assert first.invoice_number.startswith("INV-")
@@ -121,7 +131,9 @@ async def test_invoices_are_listed_newest_first(db_session):
 async def test_serialize_invoice_converts_micros_to_usd(db_session):
     org = await _org(db_session, "serialize")
     start, end = _period()
-    invoice = await invoice_service.build_invoice(org.id, period_start=start, period_end=end)
+    invoice = await invoice_service.build_invoice(
+        org.id, period_start=start, period_end=end
+    )
 
     payload = invoice_service.serialize_invoice(invoice)
 
@@ -136,7 +148,9 @@ async def test_period_must_be_ordered(db_session):
     end = datetime.now(UTC)
     start = end + timedelta(days=1)
 
-    invoice = await invoice_service.build_invoice(org.id, period_start=start, period_end=end)
+    invoice = await invoice_service.build_invoice(
+        org.id, period_start=start, period_end=end
+    )
     # The service does not police this; the route does. Assert the row is at
     # least stored as given, so the route's guard is the only thing that
     # matters.
@@ -158,7 +172,9 @@ async def test_push_without_erpnext_configured_is_a_local_noop(db_session):
 
     org = await _org(db_session, "push-null")
     start, end = _period()
-    invoice = await invoice_service.build_invoice(org.id, period_start=start, period_end=end)
+    invoice = await invoice_service.build_invoice(
+        org.id, period_start=start, period_end=end
+    )
 
     pushed = await _push(invoice)
 
@@ -181,7 +197,9 @@ async def test_failed_push_is_recorded_not_raised(db_session, monkeypatch):
 
     org = await _org(db_session, "push-fail")
     start, end = _period()
-    invoice = await invoice_service.build_invoice(org.id, period_start=start, period_end=end)
+    invoice = await invoice_service.build_invoice(
+        org.id, period_start=start, period_end=end
+    )
 
     pushed = await _push(invoice)
 
@@ -203,7 +221,9 @@ async def test_retry_failed_pushes_retries_only_failures(db_session, monkeypatch
 
     org = await _org(db_session, "retry")
     start, end = _period()
-    failed = await invoice_service.build_invoice(org.id, period_start=start, period_end=end)
+    failed = await invoice_service.build_invoice(
+        org.id, period_start=start, period_end=end
+    )
     await _mark_failed(failed.id)
 
     pushed = await invoice_service.retry_failed_pushes()
@@ -290,13 +310,14 @@ async def test_metering_charges_a_real_run(db_session):
     Everything above this line is unit-level; this is the one test that proves
     the completion hook, the price resolution and the debit compose.
     """
-    from api.db.models import VoiceCatalogEntryModel
 
     org = await _org(db_session, "meter-real")
     user, _ = await db_session.get_or_create_user_by_provider_id("meter-real-user")
     await ensure_wallet(org.id)
 
-    await db_session.upsert_provider_pricing("elevenlabs", base_rate_per_minute_usd=0.10)
+    await db_session.upsert_provider_pricing(
+        "elevenlabs", base_rate_per_minute_usd=0.10
+    )
     entry = await db_session.create_voice_catalog_entry(
         provider="elevenlabs",
         voice_id=f"v-{uuid.uuid4().hex[:8]}",
@@ -318,7 +339,9 @@ async def test_metering_charges_a_real_run(db_session):
         organization_id=org.id,
         initial_context={"voice_catalog_entry_uuid": entry.uuid},
     )
-    await db_session.update_workflow_run(run.id, usage_info={"call_duration_seconds": 60})
+    await db_session.update_workflow_run(
+        run.id, usage_info={"call_duration_seconds": 60}
+    )
 
     await metering.record_run_usage(run.id)
 

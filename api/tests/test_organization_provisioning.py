@@ -108,9 +108,7 @@ async def test_resolve_raises_when_provider_missing(db_session):
 @pytest.mark.asyncio
 async def test_resolve_skips_inactive_connections(db_session):
     row = await _platform_connection(db_session, provider="cartesia")
-    await db_session.update_platform_provider_connection(
-        row.uuid, is_active=False
-    )
+    await db_session.update_platform_provider_connection(row.uuid, is_active=False)
 
     with pytest.raises(PlatformConnectionNotFound):
         await resolve_platform_connection("cartesia")
@@ -261,9 +259,7 @@ async def test_force_reprovision_is_allowed(db_session):
     await provision_organization(org.id, provisioned_by=user.id)
 
     # A forced re-run must not raise even though the org is already provisioned.
-    result = await provision_organization(
-        org.id, provisioned_by=user.id, force=True
-    )
+    result = await provision_organization(org.id, provisioned_by=user.id, force=True)
     assert result["status"] == "provisioned"
 
 

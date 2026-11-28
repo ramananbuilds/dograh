@@ -58,20 +58,15 @@ async def create_agent_stream_token(
         raise HTTPException(status_code=404, detail="Workflow not found")
 
     secret = generate_stream_secret()
-    await db_client.rotate_agent_stream_secret(
-        workflow.id, hash_stream_secret(secret)
-    )
+    await db_client.rotate_agent_stream_secret(workflow.id, hash_stream_secret(secret))
 
-    token, expires_at = issue_stream_token(
-        workflow_uuid=workflow_uuid, secret=secret
-    )
+    token, expires_at = issue_stream_token(workflow_uuid=workflow_uuid, secret=secret)
 
     return AgentStreamTokenResponse(
         workflow_uuid=workflow_uuid,
         token=token,
         expires_at=expires_at,
         path_template=(
-            "/api/v1/agent-stream/{provider_name}/"
-            f"{workflow_uuid}?token={token}"
+            f"/api/v1/agent-stream/{{provider_name}}/{workflow_uuid}?token={token}"
         ),
     )

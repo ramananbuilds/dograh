@@ -1,7 +1,5 @@
 """Voice catalog: the client-facing list, with prices and no provider names."""
 
-from typing import Any
-
 from api.db import db_client
 from api.db.models import VoiceCatalogEntryModel
 from api.services.voice_catalog.pricing import (
@@ -94,18 +92,22 @@ async def list_client_catalog(
             str(item).lower() for item in (entry.use_cases or [])
         ]:
             continue
-        if needle and needle not in " ".join(
-            filter(
-                None,
-                [
-                    entry.name,
-                    entry.description,
-                    entry.language,
-                    entry.accent,
-                    entry.gender,
-                ],
-            )
-        ).lower():
+        if (
+            needle
+            and needle
+            not in " ".join(
+                filter(
+                    None,
+                    [
+                        entry.name,
+                        entry.description,
+                        entry.language,
+                        entry.accent,
+                        entry.gender,
+                    ],
+                )
+            ).lower()
+        ):
             continue
 
         results.append(

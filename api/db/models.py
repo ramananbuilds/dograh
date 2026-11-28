@@ -1761,9 +1761,7 @@ class OrganizationMemberModel(Base):
     )
 
     __table_args__ = (
-        UniqueConstraint(
-            "organization_id", "user_id", name="_organization_member_uc"
-        ),
+        UniqueConstraint("organization_id", "user_id", name="_organization_member_uc"),
     )
 
 
@@ -1957,7 +1955,9 @@ class VoiceCatalogEntryModel(Base):
     gender = Column(String(32), nullable=True, index=True)
     age = Column(String(32), nullable=True)
     use_cases = Column(JSON, nullable=False, default=list)
-    tier = Column(String(16), nullable=False, default="standard", server_default="standard")
+    tier = Column(
+        String(16), nullable=False, default="standard", server_default="standard"
+    )
     preview_url = Column(Text, nullable=True)
     revision = Column(Integer, nullable=False, default=1)
     is_active = Column(Boolean, nullable=False, default=True)
@@ -2048,7 +2048,9 @@ class UsageEventModel(Base):
     cost_micros = Column(BigInteger, nullable=False, default=0)
     # 'call' | 'textchat' | 'adjustment'
     kind = Column(String(16), nullable=False, default="call")
-    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC), index=True)
+    created_at = Column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), index=True
+    )
 
 
 class TopUpRequestModel(Base):
@@ -2088,9 +2090,7 @@ class TopUpRequestModel(Base):
     )
 
     __table_args__ = (
-        UniqueConstraint(
-            "organization_id", "reference", name="_top_up_request_uc"
-        ),
+        UniqueConstraint("organization_id", "reference", name="_top_up_request_uc"),
     )
 
 

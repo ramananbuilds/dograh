@@ -9,7 +9,6 @@ from api.schemas.auth import AuthResponse, LoginRequest, SignupRequest, UserResp
 from api.services.auth.depends import get_user, require_local_auth
 from api.services.auth.effective_roles import effective_org_role, effective_staff_role
 from api.services.auth.roles import OrgRole
-from api.services.auth.staff_roles import StaffRole
 from api.services.organization_bootstrap import ensure_organization_bootstrapped
 from api.services.posthog_client import capture_event
 from api.services.posthog_tenant import tenant_properties

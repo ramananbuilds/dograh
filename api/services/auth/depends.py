@@ -8,12 +8,12 @@ from api.db import db_client
 from api.db.models import UserModel
 from api.enums import PostHogEvent
 from api.services.auth.roles import OrgRole
+from api.services.auth.stack_auth import stackauth
 from api.services.auth.staff_roles import (
     BILLING_ROLES,
     PLATFORM_ADMIN_ROLES,
     StaffRole,
 )
-from api.services.auth.stack_auth import stackauth
 from api.services.mps_billing import ensure_signup_grant
 from api.services.organization_bootstrap import ensure_organization_bootstrapped
 from api.services.posthog_client import capture_event, set_person_properties
@@ -408,9 +408,7 @@ def require_org_role(
     allowed_labels = ", ".join(sorted(role.value for role in allowed_roles))
 
     async def _require_org_role(
-        user: Annotated[
-            UserModel, Depends(get_user_with_selected_organization)
-        ],
+        user: Annotated[UserModel, Depends(get_user_with_selected_organization)],
     ) -> UserModel:
         if user.is_superuser:
             return user

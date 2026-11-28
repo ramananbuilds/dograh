@@ -6,12 +6,10 @@ between a client being credited once and being credited five times.
 """
 
 import asyncio
-import random
 import uuid
 
 import pytest
 
-from api.db.models import TopUpRequestModel
 from api.services.billing.money import SIGNUP_GRANT_MICROS
 from api.services.billing.topups import (
     STATUS_PAID,
@@ -260,8 +258,6 @@ async def _cleanup(client, organization_id: int) -> None:
             )
         )
         await session.execute(
-            delete(WalletModel).where(
-                WalletModel.organization_id == organization_id
-            )
+            delete(WalletModel).where(WalletModel.organization_id == organization_id)
         )
         await session.commit()

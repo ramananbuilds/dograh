@@ -231,7 +231,9 @@ def test_buffer_freezes_details_and_preserves_summary():
 @pytest.fixture
 async def preferences_client(monkeypatch):
     rows = {}
-    user = SimpleNamespace(selected_organization_id=7)
+    # Stand-in for the authenticated user: require_org_role reads is_superuser
+    # (short-circuit), then id + selected_organization_id to resolve the role.
+    user = SimpleNamespace(id=1, selected_organization_id=7, is_superuser=False)
 
     async def get(org_id, key):
         value = rows.get((org_id, key))
@@ -246,6 +248,15 @@ async def preferences_client(monkeypatch):
     monkeypatch.setattr(configuration.db_client, "get_configuration", get)
     monkeypatch.setattr(configuration.db_client, "upsert_configuration", put)
     monkeypatch.setattr(configuration.db_client, "delete_configuration", delete)
+
+    # The endpoint is operator-only now, so require_org_role resolves a role
+    # before the handler runs. The stand-in is an admin of org 7.
+    async def effective_role(user_id, organization_id):
+        return "admin"
+
+    monkeypatch.setattr(
+        configuration.db_client, "get_effective_org_role", effective_role
+    )
     monkeypatch.setattr(BigQueryConfig, "credentials", lambda self: None)
     app = FastAPI()
     app.include_router(routes.router)

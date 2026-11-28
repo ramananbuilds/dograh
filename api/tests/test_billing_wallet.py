@@ -11,9 +11,10 @@ import random
 import uuid
 
 import pytest
+from sqlalchemy import func, select
 
-from api.db.models import UsageEventModel, WalletModel
-from api.services.billing.money import SIGNUP_GRANT_MICROS, to_micros
+from api.db.models import WalletModel
+from api.services.billing.money import SIGNUP_GRANT_MICROS
 from api.services.billing.wallet import (
     InsufficientFunds,
     credit_micros,
@@ -24,7 +25,6 @@ from api.services.billing.wallet import (
     list_ledger,
     record_adjustment,
 )
-from sqlalchemy import func, select
 
 
 def _bind(monkeypatch, client) -> None:
@@ -101,9 +101,7 @@ async def _cleanup(client, organization_id: int) -> None:
             )
         )
         await session.execute(
-            delete(WalletModel).where(
-                WalletModel.organization_id == organization_id
-            )
+            delete(WalletModel).where(WalletModel.organization_id == organization_id)
         )
         await session.commit()
 
@@ -242,9 +240,7 @@ async def _concurrent_debits_scenario():
         base = random.randint(10**6, 10**9)
         results = await asyncio.gather(
             *[
-                debit_for_run(
-                    org.id, workflow_run_id=base + i, cost_micros=150_000
-                )
+                debit_for_run(org.id, workflow_run_id=base + i, cost_micros=150_000)
                 for i in range(10)
             ],
             return_exceptions=True,

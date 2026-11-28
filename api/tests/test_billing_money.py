@@ -3,8 +3,6 @@
 The properties here are the ones that make the ledger auditable after the fact.
 """
 
-import pytest
-
 from api.services.billing.money import (
     MICROS_PER_USD,
     SIGNUP_GRANT_MICROS,

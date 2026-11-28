@@ -95,9 +95,7 @@ async def platform_connection_credentials(provider: str) -> dict[str, Any]:
     return dict(connection.credentials or {})
 
 
-async def materialize_org_connection(
-    organization_id: int, *, provider: str
-) -> str:
+async def materialize_org_connection(organization_id: int, *, provider: str) -> str:
     """Copy the platform's connection for ``provider`` into ``organization_id``.
 
     Returns the new org-scoped connection uuid. Raises
@@ -118,7 +116,5 @@ async def materialize_org_connection(
 
 async def available_platform_providers() -> list[str]:
     """Providers the platform can currently provision, sorted, deduplicated."""
-    connections = await db_client.list_platform_provider_connections(
-        active_only=True
-    )
+    connections = await db_client.list_platform_provider_connections(active_only=True)
     return sorted({row.provider for row in connections})

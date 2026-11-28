@@ -21,6 +21,7 @@ from api.errors.failure import (
     classify_exception,
     log_failure,
 )
+from api.services.billing.wallet import has_wallet_balance
 from api.services.configuration.ai_model_configuration import (
     get_effective_ai_model_configuration_for_workflow,
 )
@@ -28,7 +29,6 @@ from api.services.configuration.registry import ServiceProviders
 from api.services.configuration.run_model_configuration import (
     resolve_run_model_configuration,
 )
-from api.services.billing.wallet import has_wallet_balance
 from api.services.managed_model_services import (
     MPS_CORRELATION_ID_CONTEXT_KEY,
     get_dograh_service_api_key,

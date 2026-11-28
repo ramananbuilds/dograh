@@ -118,9 +118,7 @@ class OrganizationProvisioningClient(BaseDBClient):
         async with self.async_session() as session:
             row = await session.scalar(
                 select(OrganizationProvisioningModel)
-                .where(
-                    OrganizationProvisioningModel.organization_id == organization_id
-                )
+                .where(OrganizationProvisioningModel.organization_id == organization_id)
                 .with_for_update()
             )
             if row is None:

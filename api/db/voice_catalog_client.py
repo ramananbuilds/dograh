@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from api.db.base_client import BaseDBClient
 from api.db.models import ProviderPricingModel, VoiceCatalogEntryModel
-from api.services.voice_catalog.pricing import UnknownTier, parse_tier
+from api.services.voice_catalog.pricing import parse_tier
 
 
 class VoiceCatalogClient(BaseDBClient):

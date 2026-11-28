@@ -161,9 +161,7 @@ async def reject_top_up(
         if row is None:
             raise TopUpNotFound(f"Top-up request {request_id} not found")
         if row.status != STATUS_PENDING:
-            raise TopUpConflict(
-                f"Top-up request {request_id} is already {row.status}"
-            )
+            raise TopUpConflict(f"Top-up request {request_id} is already {row.status}")
         row.status = STATUS_REJECTED
         row.decided_by = decided_by
         row.decided_at = datetime.now(UTC)

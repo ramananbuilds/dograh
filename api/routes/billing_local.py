@@ -11,10 +11,10 @@ are converted at the edge, so a client cannot be shown a rounded number that
 differs from what was actually charged.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from api.db import db_client

@@ -62,9 +62,7 @@ async def test_agent_stream_rejects_unsigned_request():
             provider_cls=lambda _config: SimpleNamespace()
         )
         db_client.get_workflow_by_uuid_unscoped = AsyncMock(return_value=_workflow())
-        db_client.get_agent_stream_secret = AsyncMock(
-            return_value=_secret_row(secret)
-        )
+        db_client.get_agent_stream_secret = AsyncMock(return_value=_secret_row(secret))
         db_client.get_user_by_id = AsyncMock(return_value=SimpleNamespace(id=22))
         mock_concurrency.acquire_org_slot = AsyncMock()
         db_client.create_workflow_run = AsyncMock()
@@ -99,9 +97,7 @@ async def test_agent_stream_rejects_token_signed_with_wrong_secret():
             provider_cls=lambda _config: SimpleNamespace()
         )
         db_client.get_workflow_by_uuid_unscoped = AsyncMock(return_value=_workflow())
-        db_client.get_agent_stream_secret = AsyncMock(
-            return_value=_secret_row(secret)
-        )
+        db_client.get_agent_stream_secret = AsyncMock(return_value=_secret_row(secret))
         mock_concurrency.acquire_org_slot = AsyncMock()
 
         await agent_stream_websocket(websocket, "cloudonix", WORKFLOW_UUID)
@@ -137,9 +133,7 @@ async def test_agent_stream_passes_actor_user_to_quota_check():
     ):
         registry.get_optional.return_value = spec
         db_client.get_workflow_by_uuid_unscoped = AsyncMock(return_value=_workflow())
-        db_client.get_agent_stream_secret = AsyncMock(
-            return_value=_secret_row(secret)
-        )
+        db_client.get_agent_stream_secret = AsyncMock(return_value=_secret_row(secret))
         db_client.get_user_by_id = AsyncMock(return_value=owner)
         db_client.create_workflow_run = AsyncMock(return_value=workflow_run)
         db_client.update_workflow_run = AsyncMock()
@@ -162,9 +156,7 @@ async def test_agent_stream_uses_provider_path_param_not_query_param():
     from api.routes.agent_stream import agent_stream_websocket
 
     secret = generate_stream_secret()
-    websocket = _FakeWebSocket(
-        _signed_query(secret, provider="twilio", custom="value")
-    )
+    websocket = _FakeWebSocket(_signed_query(secret, provider="twilio", custom="value"))
     workflow = _workflow()
     workflow_run = SimpleNamespace(id=44)
     provider = SimpleNamespace(handle_external_websocket=AsyncMock())
@@ -190,9 +182,7 @@ async def test_agent_stream_uses_provider_path_param_not_query_param():
 
         registry.get_optional.return_value = spec
         db_client.get_workflow_by_uuid_unscoped = AsyncMock(return_value=workflow)
-        db_client.get_agent_stream_secret = AsyncMock(
-            return_value=_secret_row(secret)
-        )
+        db_client.get_agent_stream_secret = AsyncMock(return_value=_secret_row(secret))
         db_client.get_user_by_id = AsyncMock(return_value=SimpleNamespace(id=22))
         db_client.create_workflow_run = AsyncMock(return_value=workflow_run)
         db_client.update_workflow_run = AsyncMock()
@@ -253,9 +243,7 @@ async def test_agent_stream_marks_run_failed_when_quota_exceeded():
     ):
         registry.get_optional.return_value = spec
         db_client.get_workflow_by_uuid_unscoped = AsyncMock(return_value=workflow)
-        db_client.get_agent_stream_secret = AsyncMock(
-            return_value=_secret_row(secret)
-        )
+        db_client.get_agent_stream_secret = AsyncMock(return_value=_secret_row(secret))
         db_client.get_user_by_id = AsyncMock(return_value=SimpleNamespace(id=22))
         db_client.create_workflow_run = AsyncMock(return_value=workflow_run)
         db_client.update_workflow_run = AsyncMock()
@@ -287,9 +275,7 @@ async def test_agent_stream_rejects_when_concurrency_limit_reached():
     ):
         registry.get_optional.return_value = spec
         db_client.get_workflow_by_uuid_unscoped = AsyncMock(return_value=workflow)
-        db_client.get_agent_stream_secret = AsyncMock(
-            return_value=_secret_row(secret)
-        )
+        db_client.get_agent_stream_secret = AsyncMock(return_value=_secret_row(secret))
         db_client.get_user_by_id = AsyncMock(return_value=SimpleNamespace(id=22))
         db_client.create_workflow_run = AsyncMock()
         mock_concurrency.acquire_org_slot = AsyncMock(

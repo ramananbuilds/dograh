@@ -12,7 +12,7 @@ Every function here is total: it never raises on bad input, because these are
 called while a call is being finalised and a crash there loses the record.
 """
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
 MICROS_PER_USD = 1_000_000
 
@@ -57,7 +57,9 @@ def format_usd(micros: int | None) -> str:
     return f"${from_micros(micros):,.2f}"
 
 
-def cost_micros(price_per_minute_usd: float | None, duration_seconds: float | None) -> int:
+def cost_micros(
+    price_per_minute_usd: float | None, duration_seconds: float | None
+) -> int:
     """Cost of a call: per-minute price prorated by whole seconds.
 
     Prorated by **whole seconds**, not fractional ones: call durations are
