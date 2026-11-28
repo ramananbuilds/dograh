@@ -17,11 +17,15 @@ from api.schemas.tts_cache import (
     TTSCacheOrder,
     TTSCacheSort,
 )
-from api.services.auth.depends import get_user_with_selected_organization
+from api.services.auth.depends import get_user_with_selected_organization, require_org_admin
 from api.services.pipecat.tts_cache.management import TTSCacheManager
 from api.services.pipecat.tts_cache.redis import RedisCacheBackend
 
-router = APIRouter(prefix="/tts-cache", tags=["tts-cache"])
+router = APIRouter(
+    prefix="/tts-cache",
+    tags=["tts-cache"],
+    dependencies=[Depends(require_org_admin)],
+)
 EntryId = Annotated[str, Path(pattern=r"^[a-f0-9]{64}$")]
 
 
