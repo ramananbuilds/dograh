@@ -1,11 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import CsvUploadSelector from '@/app/campaigns/CsvUploadSelector';
-import { createCampaignApiV1CampaignCreatePost } from '@/client/sdk.gen';
+import {
+  createCampaignApiV1CampaignCreatePost,
+  getWorkflowsApiV1WorkflowFetchGet,
+} from '@/client/sdk.gen';
 import { PageLayout } from '@/components/layout/PageLayout';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,6 +20,13 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
 
@@ -28,6 +38,10 @@ import { useAuth } from '@/lib/auth';
  * scheduling are operator concerns and are deliberately absent
  * (CLIENT-PORTAL-GAP-ANALYSIS.md §4) — the platform's trunk is chosen at
  * provisioning time, not by the client.
+ *
+ * The agent is a picker rather than a free-text id: a client has no reason to
+ * know what a workflow id is, and typing one wrong fails the campaign at
+ * dial time instead of at creation.
  */
 export default function NewClientCampaignPage() {
   const { getAccessToken, redirectToLogin, loading } = useAuth();
@@ -35,9 +49,53 @@ export default function NewClientCampaignPage() {
 
   const [name, setName] = useState('');
   const [workflowId, setWorkflowId] = useState('');
+  const [agents, setAgents] = useState<{ id: number; name: string }[]>([]);
+  const [agentsLoading, setAgentsLoading] = useState(true);
   const [sourceId, setSourceId] = useState('');
   const [fileName, setFileName] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (loading) return;
+
+    let cancelled = false;
+    const loadAgents = async () => {
+      setAgentsLoading(true);
+      try {
+        const accessToken = await getAccessToken();
+        if (!accessToken) {
+          redirectToLogin();
+          return;
+        }
+        const response = await getWorkflowsApiV1WorkflowFetchGet({
+          headers: { Authorization: `Bearer ${accessToken}` },
+          query: { status: 'active' },
+        });
+        if (cancelled) return;
+        if (response.error) {
+          toast.error(detailFromError(response.error, 'Failed to load your agents'));
+          return;
+        }
+        const payload = response.data as unknown;
+        const list = (Array.isArray(payload) ? payload : payload ? [payload] : []) as {
+          id: number;
+          name: string;
+        }[];
+        setAgents(list);
+      } catch (error) {
+        if (!cancelled) {
+          toast.error(detailFromError(error, 'Failed to load your agents'));
+        }
+      } finally {
+        if (!cancelled) setAgentsLoading(false);
+      }
+    };
+
+    void loadAgents();
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, getAccessToken, redirectToLogin]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -107,15 +165,28 @@ export default function NewClientCampaignPage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="campaign-agent">Agent</Label>
-              <Input
-                id="campaign-agent"
-                value={workflowId}
-                onChange={(e) => setWorkflowId(e.target.value)}
-                placeholder="Agent id"
-                inputMode="numeric"
-              />
+              <Select value={workflowId} onValueChange={setWorkflowId}>
+                <SelectTrigger id="campaign-agent">
+                  <SelectValue
+                    placeholder={
+                      agentsLoading ? 'Loading your agents…' : 'Choose an agent'
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {agents.map((agent) => (
+                    <SelectItem key={agent.id} value={String(agent.id)}>
+                      {agent.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <p className="text-xs text-muted-foreground">
-                The id from the agent&apos;s URL.
+                {agentsLoading
+                  ? 'Loading your agents.'
+                  : agents.length === 0
+                    ? 'You have no active agents yet. Create one first.'
+                    : 'Only your active agents can make calls.'}
               </p>
             </div>
           </CardContent>

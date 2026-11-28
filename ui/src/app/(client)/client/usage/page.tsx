@@ -2,10 +2,10 @@
 
 import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 
 import { getLedgerApiV1BillingLedgerGet, getWalletApiV1BillingWalletGet } from '@/client/sdk.gen';
 import { PageLayout, PageSection } from '@/components/layout/PageLayout';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Table,
@@ -57,24 +57,30 @@ export default function ClientUsagePage() {
   const [wallet, setWallet] = useState<WalletState | null>(null);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [loading, setLoading] = useState(true);
+  // A failed load is not the same as "no calls yet": without this the page
+  // renders three zero cards and an empty table, which reads as a real balance.
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const [walletRes, ledgerRes] = await Promise.all([
         getWalletApiV1BillingWalletGet(),
         getLedgerApiV1BillingLedgerGet({ query: { limit: 200 } }),
       ]);
       if (walletRes.error) {
-        toast.error(detailFromError(walletRes.error, 'Failed to load your usage'));
+        setError(detailFromError(walletRes.error, 'Failed to load your usage'));
       } else if (walletRes.data) {
         setWallet(walletRes.data as unknown as WalletState);
       }
-      if (!ledgerRes.error && ledgerRes.data) {
+      if (ledgerRes.error) {
+        setError(detailFromError(ledgerRes.error, 'Failed to load your usage'));
+      } else if (ledgerRes.data) {
         setLedger(ledgerRes.data as unknown as LedgerRow[]);
       }
-    } catch (error) {
-      toast.error(detailFromError(error, 'Failed to load your usage'));
+    } catch (loadError) {
+      setError(detailFromError(loadError, 'Failed to load your usage'));
     } finally {
       setLoading(false);
     }
@@ -105,6 +111,24 @@ export default function ClientUsagePage() {
   const totalSeconds = ledger
     .filter((row) => row.kind === 'call')
     .reduce((sum, row) => sum + row.duration_seconds, 0);
+
+  if (error && !loading) {
+    return (
+      <PageLayout
+        title="Usage"
+        description="What you have spent, and on which voices."
+      >
+        <Card>
+          <CardContent className="flex flex-col items-start gap-3 py-8">
+            <p className="text-sm text-destructive">{error}</p>
+            <Button variant="outline" onClick={() => void load()}>
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout

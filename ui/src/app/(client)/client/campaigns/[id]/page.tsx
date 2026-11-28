@@ -89,7 +89,8 @@ export default async function ClientCampaignPage({
           </CardDescription>
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">
-          Need to change something? Duplicate this campaign and edit the copy.
+          Need to change something? Create a new campaign with the list or agent
+          you want — this one keeps running unchanged.
         </CardContent>
       </Card>
     </PageLayout>
