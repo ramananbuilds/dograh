@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Literal, Optional, TypedDict, Union
+from typing import Annotated, List, Literal, Optional, TypedDict, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -20,7 +20,7 @@ from api.schemas.workflow_configurations import (
     get_default_call_disposition_options,
     get_default_workflow_configurations,
 )
-from api.services.auth.depends import get_user
+from api.services.auth.depends import get_user, require_org_admin
 from api.services.auth.effective_roles import effective_org_role, effective_staff_role
 from api.services.configuration.ai_model_configuration import (
     get_resolved_ai_model_configuration,
@@ -47,6 +47,12 @@ from api.services.workflow.answer_classification_service import (
 )
 
 router = APIRouter(prefix="/user")
+
+# This router mixes client-safe reads (user config, onboarding state, voice
+# catalog) with key material, so it cannot take a router-level dependency.
+# The API-key endpoints below are operator-only; everything else stays open to
+# any authenticated user of the organization.
+OrgAdmin = Annotated[UserModel, Depends(require_org_admin)]
 
 
 class AuthUserResponse(TypedDict):
@@ -128,8 +134,8 @@ async def get_auth_user(
     return {
         "id": user.id,
         "is_superuser": user.is_superuser,
-        "role": await _effective_org_role(user),
-        "staff_role": await _effective_staff_role(user),
+        "role": await effective_org_role(user),
+        "staff_role": await effective_staff_role(user),
     }
 
 
@@ -283,8 +289,8 @@ class CreateAPIKeyResponse(BaseModel):
 
 @router.get("/api-keys")
 async def get_api_keys(
+    user: OrgAdmin,
     include_archived: bool = Query(default=False),
-    user: UserModel = Depends(get_user),
 ) -> List[APIKeyResponse]:
     """Get all API keys for the user's selected organization."""
     if not user.selected_organization_id:
@@ -311,7 +317,7 @@ async def get_api_keys(
 @router.post("/api-keys")
 async def create_api_key(
     request: CreateAPIKeyRequest,
-    user: UserModel = Depends(get_user),
+    user: OrgAdmin,
 ) -> CreateAPIKeyResponse:
     """Create a new API key for the user's selected organization."""
     if not user.selected_organization_id:
@@ -335,7 +341,7 @@ async def create_api_key(
 @router.delete("/api-keys/{api_key_id}")
 async def archive_api_key(
     api_key_id: int,
-    user: UserModel = Depends(get_user),
+    user: OrgAdmin,
 ) -> dict:
     """Archive an API key (soft delete)."""
     if not user.selected_organization_id:
@@ -358,7 +364,7 @@ async def archive_api_key(
 @router.put("/api-keys/{api_key_id}/reactivate")
 async def reactivate_api_key(
     api_key_id: int,
-    user: UserModel = Depends(get_user),
+    user: OrgAdmin,
 ) -> dict:
     """Reactivate an archived API key."""
     if not user.selected_organization_id:
