@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { AgentFolderView } from '@/components/workflow/folders/AgentFolderView';
 import { FolderSection } from '@/components/workflow/folders/FolderSection';
+import { RequireRole } from '@/lib/auth/roles';
 import { getServerAccessToken } from '@/lib/auth/server';
 import logger from '@/lib/logger';
 
@@ -71,14 +72,16 @@ async function ClientAgentsList() {
     <div className="mb-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">Your Agents</h1>
-        <div className="flex gap-2">
-          <Button asChild>
-            <Link href="/client/agents/new">New agent</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/client/agents/blank">Blank canvas</Link>
-          </Button>
-        </div>
+        <RequireRole allow={['owner', 'admin', 'member']}>
+          <div className="flex gap-2">
+            <Button asChild>
+              <Link href="/client/agents/new">New agent</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/client/agents/blank">Blank canvas</Link>
+            </Button>
+          </div>
+        </RequireRole>
       </div>
 
       <h2 className="mb-4 text-xl font-semibold">Active Agents</h2>

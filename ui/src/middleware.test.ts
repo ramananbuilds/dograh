@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OSS_TOKEN_COOKIE, OSS_USER_COOKIE } from '@/lib/auth/cookies';
 
-import { middleware } from './middleware';
+import { config, middleware } from './middleware';
 
 // The middleware probes the backend for the auth provider before doing
 // anything else. Every test runs in OSS (local) mode.
@@ -38,13 +38,15 @@ const ADMIN_PATHS = [
   '/reports',
   '/campaigns',
   '/files',
+  '/usage',
+  '/billing',
+  '/automation',
   '/provider-connections',
   '/model-configurations',
   '/telephony-configurations',
   '/credentials',
   '/api-keys',
   '/settings',
-  '/superadmin',
   // Phase 7 redaction: operator infrastructure a client must not reach.
   '/recordings',
   '/tools',
@@ -166,8 +168,80 @@ describe('middleware staff gate', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'https://app.example.com/usage',
+      'https://app.example.com/workflow',
     );
+  });
+
+  it('redirects a member client user away from /platform to /client/dashboard', async () => {
+    const response = await middleware(
+      makeRequest('/platform/provisioning', {
+        id: '1',
+        role: 'member',
+        staff_role: null,
+      }),
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(
+      'https://app.example.com/client/dashboard',
+    );
+  });
+
+  it.each(['owner', 'admin'])('redirects an org %s away from /superadmin', async (role) => {
+    const response = await middleware(
+      makeRequest('/superadmin', { id: '1', role, staff_role: null }),
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(
+      'https://app.example.com/workflow',
+    );
+  });
+
+  it('lets a superadmin whose org role is member reach /superadmin and /settings', async () => {
+    const superadminRes = await middleware(
+      makeRequest('/superadmin', {
+        id: '5',
+        role: 'member',
+        staff_role: 'superadmin',
+      }),
+    );
+    const settingsRes = await middleware(
+      makeRequest('/settings', {
+        id: '5',
+        role: 'member',
+        staff_role: 'superadmin',
+      }),
+    );
+
+    expect(superadminRes.status).toBe(200);
+    expect(settingsRes.status).toBe(200);
+  });
+
+  it('lets support through /superadmin/runs but not /superadmin', async () => {
+    const runsRes = await middleware(
+      makeRequest('/superadmin/runs', {
+        id: '6',
+        role: 'member',
+        staff_role: 'support',
+      }),
+    );
+    const rootRes = await middleware(
+      makeRequest('/superadmin', {
+        id: '6',
+        role: 'member',
+        staff_role: 'support',
+      }),
+    );
+
+    expect(runsRes.status).toBe(200);
+    expect(rootRes.status).toBe(307);
+  });
+
+  it('matcher includes /api-keys while excluding /api/ backend proxy routes', () => {
+    const pattern = new RegExp(`^${config.matcher[0]}$`);
+    expect(pattern.test('/api-keys')).toBe(true);
+    expect(pattern.test('/api/v1/health')).toBe(false);
   });
 
   it.each(STAFF_PATHS)('lets a superadmin through to %s', async (path) => {

@@ -410,7 +410,7 @@ def require_org_role(
     async def _require_org_role(
         user: Annotated[UserModel, Depends(get_user_with_selected_organization)],
     ) -> UserModel:
-        if user.is_superuser:
+        if getattr(user, "is_superuser", False):
             return user
 
         role = await db_client.get_effective_org_role(
@@ -433,6 +433,9 @@ def require_org_role(
 # Convenience alias for the common "operators only" gate. Not a minimum: owner
 # and admin are the two roles allowed to configure the platform.
 require_org_admin = require_org_role(OrgRole.OWNER, OrgRole.ADMIN)
+
+# Write gate for organization workflows and campaigns: blocks read-only viewers.
+require_org_writer = require_org_role(OrgRole.OWNER, OrgRole.ADMIN, OrgRole.MEMBER)
 
 
 def require_staff_role(

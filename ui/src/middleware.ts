@@ -25,13 +25,15 @@ const ADMIN_ROUTE_PREFIXES = [
   '/reports',
   '/campaigns',
   '/files',
+  '/usage',
+  '/billing',
+  '/automation',
   '/provider-connections',
   '/model-configurations',
   '/telephony-configurations',
   '/credentials',
   '/api-keys',
   '/settings',
-  '/superadmin',
   // Operator infrastructure a client has no use for and must not see
   // (CLIENT-PORTAL-GAP-ANALYSIS.md §4, §5). Recordings carry the TTS cache tab;
   // tools can embed credentials; the cache is a platform concern. A client's
@@ -42,6 +44,12 @@ const ADMIN_ROUTE_PREFIXES = [
 ];
 
 const ADMIN_ROLES = ['owner', 'admin'];
+
+// Superuser / platform-support surfaces. Kept separate from org-admin routes so
+// an organization's `owner` or `admin` cannot open `/superadmin`, while a
+// platform `superadmin` whose org membership happens to be `member` is not
+// locked out (SEC-2).
+const SUPERADMIN_ROUTE_PREFIXES = ['/superadmin'];
 
 // Platform-staff-only surfaces (RBAC-1). These are not organization-scoped:
 // they configure the platform itself, so the organization role is the wrong
@@ -54,12 +62,13 @@ const ADMIN_ROLES = ['owner', 'admin'];
 // stops a client from ever seeing the page exist.
 const STAFF_ROUTE_PREFIXES = ['/platform'];
 
-// Where a user with no staff role is sent.
-const NON_STAFF_REDIRECT = '/usage';
-
 // Where a non-admin is sent. Matches getRedirectUrl's client-side split so the
 // two agree on where a non-operator belongs.
 const NON_ADMIN_REDIRECT = '/client/dashboard';
+
+function nonStaffRedirect(role: string | null): string {
+  return isAdminRole(role) ? '/workflow' : NON_ADMIN_REDIRECT;
+}
 
 let cachedAuthProvider: string | null = null;
 
@@ -118,24 +127,42 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // Role gate. The role rides in the session cookie, written by the backend at
-  // login, so this costs no backend round-trip. A cookie with no role (a
-  // session predating roles, or a provider that does not supply one) is left
-  // alone: the API re-checks and 403s, and bouncing those users to /usage on a
+  // Role & staff gates. The roles ride in the session cookie, written by the
+  // backend at login, so this costs no backend round-trip. A cookie with no
+  // role (a session predating roles, or a provider that does not supply one) is
+  // left alone: the API re-checks and 403s, and bouncing those users on a
   // guess would be a self-inflicted lockout.
   const role = readRole(request);
-  if (isAdminPath(pathname) && role !== null && !isAdminRole(role)) {
+  const staffRole = readStaffRole(request);
+
+  // Superadmin gate: only platform `superadmin` (and `support` on
+  // `/superadmin/runs`) may enter. Regular org admins/owners are redirected
+  // back to `/workflow`, and clients to `/client/dashboard`.
+  if (isSuperadminPath(pathname) && staffRole !== null) {
+    const allowedOnRuns =
+      (pathname === '/superadmin/runs' || pathname.startsWith('/superadmin/runs/')) &&
+      staffRole === 'support';
+    if (staffRole !== 'superadmin' && !allowedOnRuns) {
+      return NextResponse.redirect(new URL(nonStaffRedirect(role), request.url));
+    }
+  }
+
+  // Operator-shell gate: platform superadmins always pass (matching the
+  // backend's `is_superuser` bypass in `require_org_role`, SEC-2).
+  if (
+    isAdminPath(pathname) &&
+    staffRole !== 'superadmin' &&
+    role !== null &&
+    !isAdminRole(role)
+  ) {
     return NextResponse.redirect(new URL(NON_ADMIN_REDIRECT, request.url));
   }
 
   // Staff gate. A known non-staff user is redirected; an *unknown* staff role
   // (a session cookie written before the staff axis existed) is left alone for
-  // the same reason the role gate fails open — the API re-checks and 403s, and
-  // bouncing an operator to /usage on a guess would be a self-inflicted
-  // lockout.
-  const staffRole = readStaffRole(request);
+  // the same reason the role gate fails open — the API re-checks and 403s.
   if (isStaffPath(pathname) && staffRole === '') {
-    return NextResponse.redirect(new URL(NON_STAFF_REDIRECT, request.url));
+    return NextResponse.redirect(new URL(nonStaffRedirect(role), request.url));
   }
 
   return NextResponse.next();
@@ -151,6 +178,12 @@ function isAdminPath(pathname: string): boolean {
 
 function isAdminRole(role: string | null): boolean {
   return role !== null && ADMIN_ROLES.includes(role);
+}
+
+function isSuperadminPath(pathname: string): boolean {
+  return SUPERADMIN_ROUTE_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
 }
 
 function isStaffPath(pathname: string): boolean {
@@ -215,6 +248,6 @@ export const config = {
      * - favicon.ico (favicon file)
      * - public static assets (anything with a file extension, e.g. /dograh-logo.png)
      */
-    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf)).*)',
+    '/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf)).*)',
   ],
 };

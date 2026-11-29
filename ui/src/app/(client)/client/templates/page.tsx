@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { RequireRole } from '@/lib/auth/roles';
 
 /**
  * Vertical templates: a first working agent without designing a graph.
@@ -52,11 +53,13 @@ export default function ClientTemplatesPage() {
                   ))}
                 </div>
               </div>
-              <Button asChild variant="outline">
-                <Link href={`/client/agents/new?template=${template.id}`}>
-                  Use template
-                </Link>
-              </Button>
+              <RequireRole allow={['owner', 'admin', 'member']}>
+                <Button asChild variant="outline">
+                  <Link href={`/client/agents/new?template=${template.id}`}>
+                    Use template
+                  </Link>
+                </Button>
+              </RequireRole>
             </CardContent>
           </Card>
         ))}

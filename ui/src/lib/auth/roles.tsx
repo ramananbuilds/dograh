@@ -82,7 +82,7 @@ export function RequireRole({
   allow,
   children,
   fallback = null,
-  redirectTo = '/usage',
+  redirectTo = '/client/dashboard',
 }: RequireRoleProps) {
   const { role, loading } = useRole();
   const router = useRouter();

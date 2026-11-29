@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -29,6 +30,7 @@ import {
 } from '@/components/ui/select';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
+import { useRole } from '@/lib/auth/roles';
 
 /**
  * A new campaign.
@@ -45,6 +47,7 @@ import { useAuth } from '@/lib/auth';
  */
 export default function NewClientCampaignPage() {
   const { getAccessToken, redirectToLogin, loading } = useAuth();
+  const { role } = useRole();
   const router = useRouter();
 
   const [name, setName] = useState('');
@@ -138,6 +141,26 @@ export default function NewClientCampaignPage() {
       setSaving(false);
     }
   };
+
+  if (role === 'viewer') {
+    return (
+      <PageLayout
+        title="New campaign"
+        description="Call a list of people with one of your agents."
+      >
+        <Card>
+          <CardContent className="flex flex-col items-start gap-3 py-8">
+            <p className="text-sm text-muted-foreground">
+              Viewers have read-only access and cannot create campaigns.
+            </p>
+            <Button variant="outline" asChild>
+              <Link href="/client/campaigns">Back to campaigns</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout

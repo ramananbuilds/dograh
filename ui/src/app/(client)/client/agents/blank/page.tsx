@@ -8,6 +8,7 @@ import { createWorkflowApiV1WorkflowCreateDefinitionPost } from '@/client/sdk.ge
 import SpinLoader from '@/components/SpinLoader';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
+import { useRole } from '@/lib/auth/roles';
 
 /**
  * Creates a blank agent and opens it on the canvas.
@@ -25,11 +26,14 @@ const EMPTY_DEFINITION = { nodes: [], edges: [] };
 export default function BlankClientAgentPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const { role, loading: roleLoading } = useRole();
   const started = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isViewer = role === 'viewer';
+
   useEffect(() => {
-    if (authLoading || !user || started.current) return;
+    if (authLoading || roleLoading || !user || isViewer || started.current) return;
     started.current = true;
 
     const create = async () => {
@@ -49,7 +53,20 @@ export default function BlankClientAgentPage() {
     };
 
     void create();
-  }, [authLoading, user, router]);
+  }, [authLoading, roleLoading, user, isViewer, router]);
+
+  if (isViewer) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
+        <p className="text-sm text-muted-foreground">
+          Viewers have read-only access and cannot create new agents.
+        </p>
+        <Link href="/client/agents" className="text-sm underline">
+          Back to agents
+        </Link>
+      </div>
+    );
+  }
 
   if (error) {
     return (

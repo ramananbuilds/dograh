@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/table";
 import { useEditorBasePath } from '@/context/useEditorBasePath';
 import { useOrganizationTimezone } from '@/hooks/useOrganizationTimezone';
+import { useRole } from '@/lib/auth/roles';
 import { formatDate } from '@/lib/dateTime';
 
 interface Workflow {
@@ -69,6 +70,8 @@ export function WorkflowTable({
 }: WorkflowTableProps) {
     const router = useRouter();
     const basePath = useEditorBasePath();
+    const { role } = useRole();
+    const isViewer = role === 'viewer';
     const organizationTimezone = useOrganizationTimezone();
     const [isPending, startTransition] = useTransition();
     const [loadingWorkflowId, setLoadingWorkflowId] = useState<number | null>(null);
@@ -188,9 +191,9 @@ export function WorkflowTable({
                                             className="flex items-center gap-2"
                                         >
                                             <Pencil size={16} />
-                                            Edit
+                                            {isViewer ? 'View' : 'Edit'}
                                         </Button>
-                                        {folders && (
+                                        {folders && !isViewer && (
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>
                                                     <Button
@@ -236,34 +239,36 @@ export function WorkflowTable({
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
                                         )}
-                                        <Button
-                                            variant={showArchived ? "default" : "outline"}
-                                            size="sm"
-                                            onClick={() => handleArchiveToggle(workflow.id, workflow.status)}
-                                            disabled={loadingWorkflowId === workflow.id || isPending}
-                                            className="flex items-center gap-2"
-                                        >
-                                            {loadingWorkflowId === workflow.id ? (
-                                                <>
-                                                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                                    {showArchived ? 'Restoring...' : 'Archiving...'}
-                                                </>
-                                            ) : (
-                                                <>
-                                                    {showArchived ? (
-                                                        <>
-                                                            <RotateCcw size={16} />
-                                                            Restore
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <Archive size={16} />
-                                                            Archive
-                                                        </>
-                                                    )}
-                                                </>
-                                            )}
-                                        </Button>
+                                        {!isViewer && (
+                                            <Button
+                                                variant={showArchived ? "default" : "outline"}
+                                                size="sm"
+                                                onClick={() => handleArchiveToggle(workflow.id, workflow.status)}
+                                                disabled={loadingWorkflowId === workflow.id || isPending}
+                                                className="flex items-center gap-2"
+                                            >
+                                                {loadingWorkflowId === workflow.id ? (
+                                                    <>
+                                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                                                        {showArchived ? 'Restoring...' : 'Archiving...'}
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        {showArchived ? (
+                                                            <>
+                                                                <RotateCcw size={16} />
+                                                                Restore
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <Archive size={16} />
+                                                                Archive
+                                                            </>
+                                                        )}
+                                                    </>
+                                                )}
+                                            </Button>
+                                        )}
                                     </div>
                                 </TableCell>
                             </TableRow>

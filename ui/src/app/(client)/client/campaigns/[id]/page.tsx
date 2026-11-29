@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { RequireRole } from '@/lib/auth/roles';
 import { getServerAccessToken } from '@/lib/auth/server';
 
 export const dynamic = 'force-dynamic';
@@ -58,9 +59,11 @@ export default async function ClientCampaignPage({
       actions={
         <div className="flex items-center gap-2">
           <Badge variant="outline">{campaign.status ?? 'unknown'}</Badge>
-          <Button size="sm" asChild>
-            <Link href="/client/campaigns/new">New campaign</Link>
-          </Button>
+          <RequireRole allow={['owner', 'admin', 'member']}>
+            <Button size="sm" asChild>
+              <Link href="/client/campaigns/new">New campaign</Link>
+            </Button>
+          </RequireRole>
         </div>
       }
     >

@@ -79,7 +79,14 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   // `/client` is the client portal, which carries its own navigation
   // (components/client/ClientNav.tsx) and must never show the operator's
   // Providers / Models / Telephony.
-  const shouldShowSidebar = pathname !== "/" && !pathname.startsWith("/handler") && !pathname.startsWith("/auth") && !pathname.startsWith("/get-service-key") && !pathname.startsWith("/client");
+  const shouldShowSidebar =
+    pathname !== "/" &&
+    !pathname.startsWith("/handler") &&
+    !pathname.startsWith("/auth") &&
+    !pathname.startsWith("/get-service-key") &&
+    !pathname.startsWith("/client") &&
+    !pathname.startsWith("/platform") &&
+    !pathname.startsWith("/superadmin");
 
   // Only match the exact editor page /workflow/<id>, not sub-routes like /workflow/<id>/runs
   const isWorkflowEditor = /^\/workflow\/\d+$/.test(pathname);

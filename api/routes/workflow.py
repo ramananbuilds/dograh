@@ -36,7 +36,7 @@ from api.schemas.workflow import (
 )
 from api.schemas.workflow_configurations import WorkflowConfigurationDefaults
 from api.sdk_expose import sdk_expose
-from api.services.auth.depends import get_user
+from api.services.auth.depends import get_user, require_org_writer
 from api.services.configuration.ai_model_configuration import (
     WORKFLOW_MODEL_CONFIGURATION_V2_OVERRIDE_KEY,
 )
@@ -512,7 +512,7 @@ def _transform_schema_errors(
     ),
 )
 async def create_workflow(
-    request: CreateWorkflowRequest, user: UserModel = Depends(get_user)
+    request: CreateWorkflowRequest, user: UserModel = Depends(require_org_writer)
 ) -> WorkflowResponse:
     """
     Create a new workflow from the client
@@ -596,7 +596,7 @@ async def create_workflow(
 @router.post("/create/template")
 async def create_workflow_from_template(
     request: CreateWorkflowTemplateRequest,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> WorkflowResponse:
     """
     Create a new workflow from a natural language template request.
@@ -1049,7 +1049,7 @@ async def update_workflow_version_metadata(
 async def publish_workflow(
     workflow_id: int,
     request: PublishWorkflowRequest | None = None,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
     background_tasks: BackgroundTasks = None,
 ):
     """Publish the current draft version of a workflow.
@@ -1137,7 +1137,7 @@ async def publish_workflow(
 @router.post("/{workflow_id}/create-draft")
 async def create_workflow_draft(
     workflow_id: int,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> WorkflowVersionResponse:
     """Create a draft version from the current published version.
 
@@ -1201,7 +1201,7 @@ async def get_workflows_summary(
 async def update_workflow_status(
     workflow_id: int,
     request: UpdateWorkflowStatusRequest,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> WorkflowResponse:
     """
     Update the status of a workflow (e.g., archive/unarchive).
@@ -1246,7 +1246,7 @@ async def update_workflow_status(
 async def move_workflow_to_folder(
     workflow_id: int,
     request: MoveWorkflowToFolderRequest,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> WorkflowListResponse:
     """Move a workflow into a folder, or to "Uncategorized" (folder_id=null).
 
@@ -1294,7 +1294,7 @@ async def move_workflow_to_folder(
 async def update_workflow(
     workflow_id: int,
     request: UpdateWorkflowRequest,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> WorkflowResponse:
     """
     Update an existing workflow.
@@ -1461,7 +1461,7 @@ async def update_workflow(
 @router.post("/{workflow_id}/duplicate")
 async def duplicate_workflow_endpoint(
     workflow_id: int,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> WorkflowResponse:
     """Duplicate a workflow including its definition, configuration, recordings, and triggers."""
     try:
@@ -1507,7 +1507,7 @@ async def duplicate_workflow_endpoint(
 async def create_workflow_run(
     workflow_id: int,
     request: CreateWorkflowRunRequest,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> CreateWorkflowRunResponse:
     """
     Create a new workflow run when the user decides to execute the workflow via chat or voice
@@ -1763,7 +1763,7 @@ async def get_workflow_templates(
 
 @router.post("/templates/duplicate")
 async def duplicate_workflow_template(
-    request: DuplicateTemplateRequest, user: UserModel = Depends(get_user)
+    request: DuplicateTemplateRequest, user: UserModel = Depends(require_org_writer)
 ) -> WorkflowResponse:
     """
     Duplicate a workflow template to create a new workflow for the user.

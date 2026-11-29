@@ -106,7 +106,7 @@ describe('RequireRole', () => {
     );
 
     expect(screen.queryByText('admin only')).toBeNull();
-    expect(replace).toHaveBeenCalledWith('/usage');
+    expect(replace).toHaveBeenCalledWith('/client/dashboard');
   });
 
   it('renders the fallback, not the children, while auth is still loading', () => {

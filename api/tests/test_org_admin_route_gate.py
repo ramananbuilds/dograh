@@ -18,14 +18,15 @@ Two halves, both free of the database:
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from api.routes import organization, service_keys, user, workflow
+from api.routes import campaign, organization, service_keys, user, workflow
 from api.services.auth.depends import (
     get_user,
     get_user_with_selected_organization,
     require_org_admin,
+    require_org_writer,
 )
 from api.services.auth.roles import OrgRole
 
@@ -135,3 +136,40 @@ def test_gate_allows_a_superuser(caller):
 )
 def test_client_safe_routes_require_authenticated_user(router, path):
     assert get_user in _dependencies(_route(router, path).dependant)
+
+
+@pytest.mark.parametrize(
+    "router,path",
+    [
+        (workflow.router, "/workflow/create/definition"),
+        (workflow.router, "/workflow/{workflow_id}"),
+        (campaign.router, "/campaign/create"),
+        (campaign.router, "/campaign/{campaign_id}/start"),
+    ],
+)
+def test_mutating_workflow_and_campaign_routes_require_org_writer(router, path):
+    assert require_org_writer in _dependencies(_route(router, path).dependant)
+
+
+def test_writer_gate_refuses_viewer_and_allows_member(caller, monkeypatch):
+    app = FastAPI()
+
+    @app.post("/write")
+    async def write_probe(_user=Depends(require_org_writer)):
+        return {"ok": True}
+
+    app.dependency_overrides[get_user] = lambda: caller
+    app.dependency_overrides[get_user_with_selected_organization] = lambda: caller
+    client = TestClient(app)
+
+    monkeypatch.setattr(
+        "api.services.auth.depends.db_client.get_effective_org_role",
+        AsyncMock(return_value=OrgRole.VIEWER),
+    )
+    assert client.post("/write").status_code == 403
+
+    monkeypatch.setattr(
+        "api.services.auth.depends.db_client.get_effective_org_role",
+        AsyncMock(return_value=OrgRole.MEMBER),
+    )
+    assert client.post("/write").status_code == 200
