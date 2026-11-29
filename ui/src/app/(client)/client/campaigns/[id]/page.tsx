@@ -1,8 +1,10 @@
+import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 
 import { getCampaignApiV1CampaignCampaignIdGet } from '@/client/sdk.gen';
 import { PageLayout } from '@/components/layout/PageLayout';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -53,7 +55,14 @@ export default async function ClientCampaignPage({
     <PageLayout
       title={campaign.name}
       description={`Campaign ${campaign.id}`}
-      actions={<Badge variant="outline">{campaign.status ?? 'unknown'}</Badge>}
+      actions={
+        <div className="flex items-center gap-2">
+          <Badge variant="outline">{campaign.status ?? 'unknown'}</Badge>
+          <Button size="sm" asChild>
+            <Link href="/client/campaigns/new">New campaign</Link>
+          </Button>
+        </div>
+      }
     >
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>

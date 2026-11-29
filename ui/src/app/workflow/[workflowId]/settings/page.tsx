@@ -11,6 +11,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import SpinLoader from "@/components/SpinLoader";
 import { Button } from "@/components/ui/button";
 import { UnsavedChangesProvider, useUnsavedChangesContext } from "@/context/UnsavedChangesContext";
+import { useEditorBasePath } from "@/context/useEditorBasePath";
 import { useAuth } from "@/lib/auth";
 import logger from "@/lib/logger";
 import { type WorkflowConfigurations } from "@/types/workflow-configurations";
@@ -95,6 +96,7 @@ function WorkflowSettingsInner({
     user: { id: string; email?: string };
 }) {
     const router = useRouter();
+    const basePath = useEditorBasePath();
     const { confirmNavigate } = useUnsavedChangesContext();
     const workflowId = workflow.id;
 
@@ -138,7 +140,7 @@ function WorkflowSettingsInner({
                 <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => confirmNavigate(() => router.push(`/workflow/${workflowId}`))}
+                    onClick={() => confirmNavigate(() => router.push(`${basePath}/${workflowId}`))}
                 >
                     <ArrowLeft className="h-4 w-4" />
                 </Button>

@@ -6,6 +6,19 @@ vi.mock('next/navigation', () => ({
   usePathname: () => pathname(),
 }));
 
+vi.mock('@/lib/auth', () => ({
+  useAuth: () => ({
+    user: { email: 'client@example.com' },
+    logout: vi.fn(),
+  }),
+}));
+
+vi.mock('@/context/LeadFormsContext', () => ({
+  useLeadForms: () => ({
+    openHireExpert: vi.fn(),
+  }),
+}));
+
 import { render, screen, within } from '@testing-library/react';
 
 import { ClientNav } from '@/components/client/ClientNav';

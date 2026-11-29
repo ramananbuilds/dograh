@@ -36,6 +36,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { useEditorBasePath } from '@/context/useEditorBasePath';
 import { useOrganizationTimezone } from '@/hooks/useOrganizationTimezone';
 import { formatDate } from '@/lib/dateTime';
 
@@ -67,13 +68,14 @@ export function WorkflowTable({
     currentFolderId = null,
 }: WorkflowTableProps) {
     const router = useRouter();
+    const basePath = useEditorBasePath();
     const organizationTimezone = useOrganizationTimezone();
     const [isPending, startTransition] = useTransition();
     const [loadingWorkflowId, setLoadingWorkflowId] = useState<number | null>(null);
     const [movingWorkflowId, setMovingWorkflowId] = useState<number | null>(null);
 
     const handleEdit = (id: number) => {
-        router.push(`/workflow/${id}`);
+        router.push(`${basePath}/${id}`);
     };
 
     const handleArchiveToggle = async (id: number, currentStatus: string) => {

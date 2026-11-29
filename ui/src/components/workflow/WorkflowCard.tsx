@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 
+import { useEditorBasePath } from '@/context/useEditorBasePath';
 import { useOrganizationTimezone } from '@/hooks/useOrganizationTimezone';
 import { formatDate } from '@/lib/dateTime';
 
@@ -13,10 +14,11 @@ interface WorkflowCardProps {
 
 export function WorkflowCard({ id, name, createdAt }: WorkflowCardProps) {
     const router = useRouter();
+    const basePath = useEditorBasePath();
     const organizationTimezone = useOrganizationTimezone();
 
     const handleClick = () => {
-        router.push(`/workflow/${id}`);
+        router.push(`${basePath}/${id}`);
     };
 
     return (
