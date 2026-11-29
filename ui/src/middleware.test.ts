@@ -33,6 +33,11 @@ function makeRequest(pathname: string, user?: Record<string, unknown>) {
 }
 
 const ADMIN_PATHS = [
+  '/workflow',
+  '/overview',
+  '/reports',
+  '/campaigns',
+  '/files',
   '/provider-connections',
   '/model-configurations',
   '/telephony-configurations',
@@ -54,7 +59,7 @@ describe('middleware role gate', () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'https://app.example.com/usage',
+      'https://app.example.com/client/dashboard',
     );
   });
 
@@ -112,7 +117,7 @@ describe('middleware role gate', () => {
 
   it('does not gate non-admin paths for a member', async () => {
     const response = await middleware(
-      makeRequest('/overview', { id: '1', role: 'member' }),
+      makeRequest('/client/dashboard', { id: '1', role: 'member' }),
     );
 
     expect(response.status).toBe(200);

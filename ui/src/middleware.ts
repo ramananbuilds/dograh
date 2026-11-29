@@ -16,6 +16,15 @@ const PUBLIC_PATHS = ['/auth/login', '/auth/signup', '/embed', '/get-service-key
 // (api.services.auth.depends.require_org_admin), so this is defence in depth
 // and a better experience, not the boundary itself.
 const ADMIN_ROUTE_PREFIXES = [
+  // The operator shell. Without these a client who types the URL gets the full
+  // admin UI — Providers, Models, Telephony — because the page itself renders
+  // for any authenticated user. The client portal has its own equivalents under
+  // /client, so nothing legitimate is lost by redirecting.
+  '/workflow',
+  '/overview',
+  '/reports',
+  '/campaigns',
+  '/files',
   '/provider-connections',
   '/model-configurations',
   '/telephony-configurations',
@@ -50,7 +59,7 @@ const NON_STAFF_REDIRECT = '/usage';
 
 // Where a non-admin is sent. Matches getRedirectUrl's client-side split so the
 // two agree on where a non-operator belongs.
-const NON_ADMIN_REDIRECT = '/usage';
+const NON_ADMIN_REDIRECT = '/client/dashboard';
 
 let cachedAuthProvider: string | null = null;
 
