@@ -20,7 +20,8 @@ from api.schemas.campaign import (
     TrafficSplitRequest,
     TrafficSplitResponse,
 )
-from api.services.auth.depends import get_user
+from api.services.auth.depends import get_user, require_org_writer
+from api.services.auth.roles import OrgRole
 from api.services.campaign.runner import campaign_runner_service
 from api.services.campaign.source_sync import CampaignSourceSyncService
 from api.services.campaign.source_sync_factory import get_sync_service
@@ -409,20 +410,51 @@ async def _get_campaign_stats(campaign_id: int) -> tuple[int, int]:
     return s.get("executed", 0), s.get("total", 0)
 
 
+# What a client sees instead of the telephony configuration's name. The name is
+# operator infrastructure — it usually names the provider and the trunk — and a
+# client has no use for it (CLIENT-PORTAL-GAP-ANALYSIS.md §5).
+CLIENT_TELEPHONY_LABEL = "Phone number"
+
+
 async def _get_telephony_configuration_name(
-    config_id: Optional[int], organization_id: int
+    config_id: Optional[int],
+    organization_id: int,
+    user: Optional[UserModel] = None,
 ) -> Optional[str]:
     """Resolve the display name for a campaign's telephony configuration.
 
     Org-scoped lookup so a stale FK from another org (shouldn't happen, but
     cheap to enforce) doesn't leak across tenants.
+
+    Redacted for clients: a member or viewer of the organization gets a neutral
+    ``Phone number`` label instead of the configuration's name. The API is the
+    boundary here, not the UI — a client can call the endpoint directly.
     """
     if config_id is None:
         return None
+    if user is not None and not await _is_org_admin(user):
+        return CLIENT_TELEPHONY_LABEL
     cfg = await db_client.get_telephony_configuration_for_org(
         config_id, organization_id, active_only=False
     )
     return cfg.name if cfg else None
+
+
+async def _is_org_admin(user: UserModel) -> bool:
+    """Whether ``user`` may see operator-facing configuration names.
+
+    Superusers always pass (the platform operator is not a member of every
+    client org); everyone else is checked against their membership row, with the
+    same legacy fallback the rest of the app uses.
+    """
+    if user.is_superuser:
+        return True
+    if not user.selected_organization_id:
+        return False
+    role = await db_client.get_effective_org_role(
+        user.id, user.selected_organization_id
+    )
+    return role in (OrgRole.OWNER, OrgRole.ADMIN)
 
 
 async def _authorize_campaign_variants(campaign, user) -> None:
@@ -462,7 +494,7 @@ async def get_campaign_traffic_stats(
 @router.post("/create")
 async def create_campaign(
     request: CreateCampaignRequest,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> CampaignResponse:
     """Create a new campaign"""
     split = None
@@ -601,7 +633,7 @@ async def create_campaign(
     )
 
     cfg_name = await _get_telephony_configuration_name(
-        campaign.telephony_configuration_id, user.selected_organization_id
+        campaign.telephony_configuration_id, user.selected_organization_id, user
     )
     return await _build_campaign_response(
         campaign,
@@ -673,7 +705,7 @@ async def get_campaign(
 
     executed, total = await _get_campaign_stats(campaign.id)
     cfg_name = await _get_telephony_configuration_name(
-        campaign.telephony_configuration_id, user.selected_organization_id
+        campaign.telephony_configuration_id, user.selected_organization_id, user
     )
     return await _build_campaign_response(
         campaign,
@@ -687,7 +719,7 @@ async def get_campaign(
 @router.post("/{campaign_id}/start")
 async def start_campaign(
     campaign_id: int,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> CampaignResponse:
     """Start campaign execution"""
     # Block start if the org has no telephony configuration at all.
@@ -723,7 +755,7 @@ async def start_campaign(
 
     executed, total = await _get_campaign_stats(campaign.id)
     cfg_name = await _get_telephony_configuration_name(
-        campaign.telephony_configuration_id, user.selected_organization_id
+        campaign.telephony_configuration_id, user.selected_organization_id, user
     )
     return await _build_campaign_response(
         campaign,
@@ -737,7 +769,7 @@ async def start_campaign(
 @router.post("/{campaign_id}/pause")
 async def pause_campaign(
     campaign_id: int,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> CampaignResponse:
     """Pause campaign execution"""
     # Verify campaign exists and belongs to organization
@@ -759,7 +791,7 @@ async def pause_campaign(
 
     executed, total = await _get_campaign_stats(campaign.id)
     cfg_name = await _get_telephony_configuration_name(
-        campaign.telephony_configuration_id, user.selected_organization_id
+        campaign.telephony_configuration_id, user.selected_organization_id, user
     )
     return await _build_campaign_response(
         campaign,
@@ -774,7 +806,7 @@ async def pause_campaign(
 async def update_campaign(
     campaign_id: int,
     request: UpdateCampaignRequest,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> CampaignResponse:
     """Update campaign settings (name, retry config, max concurrency, schedule)"""
     campaign = await db_client.get_campaign(campaign_id, user.selected_organization_id)
@@ -862,7 +894,7 @@ async def update_campaign(
 
     executed, total = await _get_campaign_stats(campaign.id)
     cfg_name = await _get_telephony_configuration_name(
-        campaign.telephony_configuration_id, user.selected_organization_id
+        campaign.telephony_configuration_id, user.selected_organization_id, user
     )
     return await _build_campaign_response(
         campaign,
@@ -963,7 +995,7 @@ class RedialCampaignRequest(BaseModel):
 async def redial_campaign(
     campaign_id: int,
     request: RedialCampaignRequest,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> CampaignResponse:
     """Create a new campaign that re-dials unique subscribers from a completed
     campaign whose latest call resulted in voicemail, no-answer, or busy.
@@ -1033,7 +1065,7 @@ async def redial_campaign(
     )
     executed, total = await _get_campaign_stats(child.id)
     cfg_name = await _get_telephony_configuration_name(
-        child.telephony_configuration_id, user.selected_organization_id
+        child.telephony_configuration_id, user.selected_organization_id, user
     )
     return await _build_campaign_response(
         child,
@@ -1047,7 +1079,7 @@ async def redial_campaign(
 @router.post("/{campaign_id}/resume")
 async def resume_campaign(
     campaign_id: int,
-    user: UserModel = Depends(get_user),
+    user: UserModel = Depends(require_org_writer),
 ) -> CampaignResponse:
     """Resume a paused campaign"""
     # Block resume if the org has no telephony configuration at all.
@@ -1083,7 +1115,7 @@ async def resume_campaign(
 
     executed, total = await _get_campaign_stats(campaign.id)
     cfg_name = await _get_telephony_configuration_name(
-        campaign.telephony_configuration_id, user.selected_organization_id
+        campaign.telephony_configuration_id, user.selected_organization_id, user
     )
     return await _build_campaign_response(
         campaign,

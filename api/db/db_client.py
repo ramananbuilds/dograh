@@ -1,3 +1,4 @@
+from api.db.agent_stream_secret_client import AgentStreamSecretClient
 from api.db.agent_trigger_client import AgentTriggerClient
 from api.db.api_key_client import APIKeyClient
 from api.db.builder_run_client import BuilderRunClient
@@ -5,17 +6,25 @@ from api.db.campaign_client import CampaignClient
 from api.db.embed_token_client import EmbedTokenClient
 from api.db.folder_client import FolderClient
 from api.db.integration_client import IntegrationClient
+from api.db.invoice_client import InvoiceClient
 from api.db.knowledge_base_client import KnowledgeBaseClient
 from api.db.model_connection_client import ModelConnectionClient
 from api.db.organization_client import OrganizationClient
 from api.db.organization_configuration_client import OrganizationConfigurationClient
+from api.db.organization_member_client import OrganizationMemberClient
+from api.db.organization_provisioning_client import OrganizationProvisioningClient
 from api.db.organization_usage_client import OrganizationUsageClient
+from api.db.platform_provider_connection_client import (
+    PlatformProviderConnectionClient,
+)
 from api.db.reports_client import ReportsClient
+from api.db.staff_member_client import StaffMemberClient
 from api.db.telephony_configuration_client import TelephonyConfigurationClient
 from api.db.telephony_phone_number_client import TelephonyPhoneNumberClient
 from api.db.telephony_trunk_client import TelephonyTrunkClient
 from api.db.tool_client import ToolClient
 from api.db.user_client import UserClient
+from api.db.voice_catalog_client import VoiceCatalogClient
 from api.db.webhook_credential_client import WebhookCredentialClient
 from api.db.webhook_delivery_client import WebhookDeliveryClient
 from api.db.workflow_builder import WorkflowBuilderClient
@@ -37,6 +46,11 @@ class DBClient(
     WorkflowRunTextSessionClient,
     UserClient,
     OrganizationClient,
+    OrganizationMemberClient,
+    AgentStreamSecretClient,
+    StaffMemberClient,
+    PlatformProviderConnectionClient,
+    OrganizationProvisioningClient,
     OrganizationConfigurationClient,
     OrganizationUsageClient,
     IntegrationClient,
@@ -55,6 +69,8 @@ class DBClient(
     TelephonyPhoneNumberClient,
     TelephonyTrunkClient,
     FolderClient,
+    VoiceCatalogClient,
+    InvoiceClient,
 ):
     """
     Unified database client that combines all specialized database operations.

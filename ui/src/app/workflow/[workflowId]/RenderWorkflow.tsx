@@ -19,6 +19,7 @@ import { HireExpertNudge } from "@/components/lead-forms/HireExpertNudge";
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { EditorBasePathContext } from '@/context/EditorBasePathContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { UnsavedChangesProvider, useUnsavedChangesContext } from '@/context/UnsavedChangesContext';
 import { detailFromError } from '@/lib/apiError';
@@ -48,6 +49,13 @@ const VERSIONS_PAGE_SIZE = 10;
 interface RenderWorkflowProps {
     initialWorkflowName: string;
     workflowId: number;
+    /**
+     * Route prefix the editor should keep the browser on when it rewrites the
+     * URL for a view change. Defaults to the operator's `/workflow`; the client
+     * portal passes `/client/agents` so a client is never bounced into the
+     * operator shell.
+     */
+    basePath?: string;
     workflowUuid?: string;
     initialTotalRuns?: number | null;
     openTesterOnLoad?: boolean;
@@ -76,15 +84,18 @@ interface RenderWorkflowProps {
 // navigating away, asks first.
 function RenderWorkflow(props: RenderWorkflowProps) {
     return (
-        <UnsavedChangesProvider>
-            <WorkflowEditor {...props} />
-        </UnsavedChangesProvider>
+        <EditorBasePathContext.Provider value={props.basePath ?? '/workflow'}>
+            <UnsavedChangesProvider>
+                <WorkflowEditor {...props} />
+            </UnsavedChangesProvider>
+        </EditorBasePathContext.Provider>
     );
 }
 
 function WorkflowEditor({
     initialWorkflowName,
     workflowId,
+    basePath = '/workflow',
     workflowUuid,
     initialTotalRuns,
     openTesterOnLoad = false,
@@ -130,8 +141,11 @@ function WorkflowEditor({
     const setEditorView = useCallback((view: EditorView) => {
         const query = new URLSearchParams(searchParams.toString());
         query.set('view', view);
-        router.replace(`/workflow/${workflowId}?${query.toString()}`, { scroll: false });
-    }, [router, searchParams, workflowId]);
+        // `basePath` lets a host that mounts the editor under its own route
+        // (the client portal uses /client/agents/<id>) keep the URL there
+        // instead of being bounced to the operator's /workflow/<id>.
+        router.replace(`${basePath}/${workflowId}?${query.toString()}`, { scroll: false });
+    }, [router, searchParams, workflowId, basePath]);
     useEffect(() => {
         if (!isEditorView(viewParam)) setEditorView('canvas');
     }, [viewParam, setEditorView]);
@@ -347,9 +361,9 @@ function WorkflowEditor({
         if (version === null) query.delete('version');
         else query.set('version', String(version));
         const suffix = query.toString();
-        router.push(`/workflow/${workflowId}${suffix ? `?${suffix}` : ''}`, { scroll: false });
+        router.push(`${basePath}/${workflowId}${suffix ? `?${suffix}` : ''}`, { scroll: false });
         setIsVersionPanelOpen(false);
-    }, [router, searchParams, workflowId]);
+    }, [router, searchParams, workflowId, basePath]);
 
     const handleSelectVersion = useCallback((version: WorkflowVersionResponse) => {
         const isCurrentVersion = version.status === 'draft'

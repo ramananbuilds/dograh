@@ -7,6 +7,7 @@ from loguru import logger
 from pipecat.utils.run_context import set_current_org_id, set_current_run_id
 
 from api.db import db_client
+from api.services.billing.metering import record_run_usage
 from api.services.telephony.external_pbx_writeback import sync_external_pbx_call_record
 from api.services.workflow.final_extraction import run_final_extraction
 from api.services.workflow_run_billing import (
@@ -64,6 +65,11 @@ async def process_workflow_completion(_ctx, workflow_run_id: int):
                 "billing",
                 lambda: report_completed_workflow_run_platform_usage(workflow_run_id),
             ),
+            # Local wallet metering (Phase 4). Its own checkpoint step rather
+            # than folded into "billing": the MPS report and the local ledger
+            # fail for unrelated reasons, and sharing a step would make one
+            # block the other's retry.
+            ("metering", lambda: record_run_usage(workflow_run_id)),
             ("pbx", lambda: sync_external_pbx_call_record(workflow_run_id)),
         ]
     )

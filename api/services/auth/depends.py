@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Awaitable, Callable
 
 from fastapi import Depends, Header, HTTPException, Query, WebSocket
 from loguru import logger
@@ -8,7 +8,13 @@ from api.constants import AUTH_PROVIDER, DEPLOYMENT_MODE, DOGRAH_DEPLOYMENT_ID
 from api.db import db_client
 from api.db.models import UserModel
 from api.enums import PostHogEvent
+from api.services.auth.roles import OrgRole
 from api.services.auth.stack_auth import stackauth
+from api.services.auth.staff_roles import (
+    BILLING_ROLES,
+    PLATFORM_ADMIN_ROLES,
+    StaffRole,
+)
 from api.services.mps_billing import ensure_signup_grant
 from api.services.organization_bootstrap import ensure_organization_bootstrapped
 from api.services.posthog_client import capture_event, set_person_properties
@@ -401,6 +407,111 @@ async def get_superuser(
         )
 
     return user
+
+
+def require_org_role(
+    *allowed: OrgRole,
+) -> Callable[..., Awaitable[UserModel]]:
+    """Dependency factory: allow only these roles in the selected organization.
+
+    ``allowed`` is a set of roles, not a minimum. ``require_org_role(OrgRole.OWNER,
+    OrgRole.ADMIN)`` is the admin gate; a single-role call is an exact match.
+
+    Two deliberate escapes:
+
+    * **Superusers always pass.** The platform operator is a superuser and is
+      not a member of every client organization; without this they would be
+      locked out of the very orgs they provision.
+    * **Legacy members resolve to ``admin``** (see
+      ``OrganizationMemberClient.get_effective_org_role``), so introducing roles
+      does not silently demote anyone who already had access.
+
+    Raises 403 — the caller is authenticated but not permitted. Use 404-style
+    hiding only where the resource's existence is itself sensitive.
+    """
+    allowed_roles = frozenset(allowed)
+    if not allowed_roles:
+        raise ValueError("require_org_role needs at least one allowed role")
+
+    allowed_labels = ", ".join(sorted(role.value for role in allowed_roles))
+
+    async def _require_org_role(
+        user: Annotated[UserModel, Depends(get_user_with_selected_organization)],
+    ) -> UserModel:
+        if getattr(user, "is_superuser", False):
+            return user
+
+        role = await db_client.get_effective_org_role(
+            user.id, user.selected_organization_id
+        )
+        if role is None or role not in allowed_roles:
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Access denied. One of the following roles is required: "
+                    f"{allowed_labels}."
+                ),
+            )
+
+        return user
+
+    return _require_org_role
+
+
+# Convenience alias for the common "operators only" gate. Not a minimum: owner
+# and admin are the two roles allowed to configure the platform.
+require_org_admin = require_org_role(OrgRole.OWNER, OrgRole.ADMIN)
+
+# Write gate for organization workflows and campaigns: blocks read-only viewers.
+require_org_writer = require_org_role(OrgRole.OWNER, OrgRole.ADMIN, OrgRole.MEMBER)
+
+
+def require_staff_role(
+    *allowed: StaffRole,
+) -> Callable[..., Awaitable[UserModel]]:
+    """Dependency factory: allow only these platform staff roles (RBAC-1).
+
+    The staff axis is orthogonal to both ``is_superuser`` and ``OrgRole``: it
+    answers *which parts of the platform* a staff member may touch, so a
+    support agent can be given impersonation without the ability to delete a
+    provider. See ``api/services/auth/staff_roles.py``.
+
+    A plain ``is_superuser`` user with no ``staff_members`` row is treated as a
+    ``superadmin``: on a deployment where the operator was promoted before the
+    staff table existed, the boolean is the only record there is, and locking
+    them out would be a self-inflicted outage. Once a row exists it is
+    authoritative, including when it says something *less* than superadmin.
+    """
+    allowed_roles = frozenset(allowed)
+    if not allowed_roles:
+        raise ValueError("require_staff_role needs at least one allowed role")
+
+    allowed_labels = ", ".join(sorted(role.value for role in allowed_roles))
+
+    async def _require_staff_role(
+        user: Annotated[UserModel, Depends(get_user)],
+    ) -> UserModel:
+        role = await db_client.get_staff_role(user.id)
+        if role is None and user.is_superuser:
+            role = StaffRole.SUPERADMIN
+        if role is None or role not in allowed_roles:
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Access denied. One of the following staff roles is "
+                    f"required: {allowed_labels}."
+                ),
+            )
+        return user
+
+    return _require_staff_role
+
+
+# Platform configuration gate: providers, credentials, keys, platform settings.
+require_platform_admin = require_staff_role(*PLATFORM_ADMIN_ROLES)
+
+# Money gate: wallets, top-ups, invoices, ERPNext sync retries.
+require_billing_staff = require_staff_role(*BILLING_ROLES)
 
 
 async def get_user_ws(

@@ -78,4 +78,9 @@ def test_stack_mode_keeps_current_user_route_available(monkeypatch):
         "name": None,
         "organization_id": 42,
         "provider_id": "stack-user-1",
+        # No membership row and no reachable database in this test, so the role
+        # resolves to None rather than a guess.
+        "role": None,
+        # Same for the staff axis: no row, and this user is not a superuser.
+        "staff_role": None,
     }

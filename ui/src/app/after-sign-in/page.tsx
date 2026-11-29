@@ -1,7 +1,5 @@
-import { isNextRouterError } from "next/dist/client/components/is-next-router-error";
 import { redirect } from "next/navigation";
 
-import { getWorkflowCountApiV1WorkflowCountGet } from "@/client/sdk.gen";
 import { getServerAccessToken,getServerAuthProvider, getServerUser } from "@/lib/auth/server";
 import logger from '@/lib/logger';
 import { getRedirectUrl } from "@/lib/utils";
@@ -29,39 +27,16 @@ export default async function AfterSignInPage() {
         redirect(redirectUrl);
     }
 
-    // For local provider or if user is not available, check for existing workflows
-    logger.debug('[AfterSignInPage] Checking for existing workflows before fallback');
-
-    try {
-        const accessToken = await getServerAccessToken();
-        if (accessToken) {
-            const countResponse = await getWorkflowCountApiV1WorkflowCountGet({
-                headers: {
-                    Authorization: `Bearer ${accessToken}`,
-                },
-            });
-
-            logger.debug('[AfterSignInPage] Found workflows:', {
-                total: countResponse.data?.total,
-                active: countResponse.data?.active
-            });
-
-            if (countResponse.data && countResponse.data.active > 0) {
-                logger.debug('[AfterSignInPage] Redirecting to /workflow - user has workflows');
-                redirect('/workflow');
-            } else {
-                logger.debug('[AfterSignInPage] Redirecting to /workflow/create - no workflows found');
-                redirect('/workflow/create');
-            }
-        }
-    } catch (error) {
-        if (isNextRouterError(error)) {
-            throw error;
-        }
-        logger.error('[AfterSignInPage] Error checking workflows:', error);
+    // Local (email/password) auth. This used to bypass getRedirectUrl entirely
+    // and go straight to /workflow, which meant staff had no role routing at
+    // all and a client was dropped into the operator's agent list. getRedirectUrl
+    // now reads `staff_role` and `role` off the session identity, so both paths
+    // route the same way.
+    const accessToken = await getServerAccessToken();
+    if (accessToken) {
+        const redirectUrl = await getRedirectUrl(accessToken);
+        logger.debug('[AfterSignInPage] Redirecting to:', redirectUrl);
+        redirect(redirectUrl);
     }
-
-    // Default fallback
-    logger.debug('[AfterSignInPage] Final fallback redirect to /workflow/create');
-    redirect('/workflow/create');
+    redirect('/auth/login');
 }

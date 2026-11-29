@@ -235,6 +235,42 @@ export type ActiveCallsResponse = {
 };
 
 /**
+ * AdjustRequest
+ */
+export type AdjustRequest = {
+    /**
+     * Amount Usd
+     */
+    amount_usd: number;
+    /**
+     * Note
+     */
+    note: string;
+};
+
+/**
+ * AgentStreamTokenResponse
+ */
+export type AgentStreamTokenResponse = {
+    /**
+     * Workflow Uuid
+     */
+    workflow_uuid: string;
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Expires At
+     */
+    expires_at: number;
+    /**
+     * Path Template
+     */
+    path_template: string;
+};
+
+/**
  * AmbientNoiseConfigurationDefaults
  */
 export type AmbientNoiseConfigurationDefaults = {
@@ -328,6 +364,14 @@ export type AuthUserResponse = {
      * Is Superuser
      */
     is_superuser: boolean;
+    /**
+     * Role
+     */
+    role: string | null;
+    /**
+     * Staff Role
+     */
+    staff_role: string | null;
 };
 
 /**
@@ -3021,6 +3065,20 @@ export type InitiateCallRequest = {
 };
 
 /**
+ * InvoiceCreate
+ */
+export type InvoiceCreate = {
+    /**
+     * Period Start
+     */
+    period_start: string;
+    /**
+     * Period End
+     */
+    period_end: string;
+};
+
+/**
  * ItemKind
  */
 export type ItemKind = 'node' | 'edge' | 'workflow';
@@ -4038,6 +4096,62 @@ export type PhoneNumberUpdateRequest = {
 };
 
 /**
+ * PlatformConnectionCreate
+ */
+export type PlatformConnectionCreate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Credentials
+     */
+    credentials?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Connection Settings
+     */
+    connection_settings?: {
+        [key: string]: unknown;
+    };
+};
+
+/**
+ * PlatformConnectionUpdate
+ */
+export type PlatformConnectionUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Credentials
+     */
+    credentials?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Connection Settings
+     */
+    connection_settings?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean | null;
+    /**
+     * Revision
+     */
+    revision?: number | null;
+};
+
+/**
  * PlivoConfigurationRequest
  *
  * Request schema for Plivo configuration.
@@ -4544,6 +4658,28 @@ export type ProviderConnectionUpdate = {
 };
 
 /**
+ * ProviderPricingUpsert
+ */
+export type ProviderPricingUpsert = {
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Base Rate Per Minute Usd
+     */
+    base_rate_per_minute_usd: number;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean;
+};
+
+/**
  * ProviderSetupChecklist
  *
  * A configuration's setup progress, as computed by its provider.
@@ -4588,6 +4724,24 @@ export type ProviderSyncStatus = {
      * Message
      */
     message?: string | null;
+};
+
+/**
+ * ProvisionRequest
+ */
+export type ProvisionRequest = {
+    /**
+     * Organization Id
+     */
+    organization_id: number;
+    /**
+     * Provider
+     */
+    provider?: string | null;
+    /**
+     * Force
+     */
+    force?: boolean;
 };
 
 /**
@@ -6171,6 +6325,28 @@ export type ToolTestResponse = {
 };
 
 /**
+ * TopUpCreate
+ */
+export type TopUpCreate = {
+    /**
+     * Amount Usd
+     */
+    amount_usd: number;
+    /**
+     * Method
+     */
+    method?: string;
+    /**
+     * Reference
+     */
+    reference?: string | null;
+    /**
+     * Note
+     */
+    note?: string | null;
+};
+
+/**
  * TrafficDefinitionStats
  */
 export type TrafficDefinitionStats = {
@@ -6924,6 +7100,14 @@ export type UserResponse = {
      * Provider Id
      */
     provider_id?: string | null;
+    /**
+     * Role
+     */
+    role?: string | null;
+    /**
+     * Staff Role
+     */
+    staff_role?: string | null;
 };
 
 /**
@@ -7078,6 +7262,110 @@ export type VobizConfigurationRequest = {
      * Vobiz Application ID. The application's answer_url is updated when inbound workflows are attached to numbers on this account. If omitted, an application is auto-created on save and its id is stored on the configuration.
      */
     application_id?: string | null;
+};
+
+/**
+ * VoiceCatalogEntryCreate
+ */
+export type VoiceCatalogEntryCreate = {
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Voice Id
+     */
+    voice_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Tier
+     */
+    tier?: string;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Language
+     */
+    language?: string | null;
+    /**
+     * Accent
+     */
+    accent?: string | null;
+    /**
+     * Gender
+     */
+    gender?: string | null;
+    /**
+     * Age
+     */
+    age?: string | null;
+    /**
+     * Use Cases
+     */
+    use_cases?: Array<string>;
+    /**
+     * Preview Url
+     */
+    preview_url?: string | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean;
+};
+
+/**
+ * VoiceCatalogEntryUpdate
+ */
+export type VoiceCatalogEntryUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Tier
+     */
+    tier?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Language
+     */
+    language?: string | null;
+    /**
+     * Accent
+     */
+    accent?: string | null;
+    /**
+     * Gender
+     */
+    gender?: string | null;
+    /**
+     * Age
+     */
+    age?: string | null;
+    /**
+     * Use Cases
+     */
+    use_cases?: Array<string> | null;
+    /**
+     * Preview Url
+     */
+    preview_url?: string | null;
+    /**
+     * Is Active
+     */
+    is_active?: boolean | null;
+    /**
+     * Revision
+     */
+    revision?: number | null;
 };
 
 /**
@@ -13654,6 +13942,49 @@ export type GetCampaignDefaultsApiV1OrganizationsCampaignDefaultsGetResponses = 
 
 export type GetCampaignDefaultsApiV1OrganizationsCampaignDefaultsGetResponse = GetCampaignDefaultsApiV1OrganizationsCampaignDefaultsGetResponses[keyof GetCampaignDefaultsApiV1OrganizationsCampaignDefaultsGetResponses];
 
+export type GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/organizations/dashboard/summary';
+};
+
+export type GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetError = GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetErrors[keyof GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetErrors];
+
+export type GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetResponses = {
+    /**
+     * Response Get Dashboard Summary Api V1 Organizations Dashboard Summary Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetResponse = GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetResponses[keyof GetDashboardSummaryApiV1OrganizationsDashboardSummaryGetResponses];
+
 export type GetModelConnectionCatalogData = {
     body?: never;
     headers?: {
@@ -14291,6 +14622,1450 @@ export type PreviewModelConfigurationResponses = {
 };
 
 export type PreviewModelConfigurationResponse = PreviewModelConfigurationResponses[keyof PreviewModelConfigurationResponses];
+
+export type ListProviderConnectionsApiV1PlatformProviderConnectionsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Provider
+         */
+        provider?: string | null;
+        /**
+         * Include Inactive
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/platform/provider-connections';
+};
+
+export type ListProviderConnectionsApiV1PlatformProviderConnectionsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListProviderConnectionsApiV1PlatformProviderConnectionsGetError = ListProviderConnectionsApiV1PlatformProviderConnectionsGetErrors[keyof ListProviderConnectionsApiV1PlatformProviderConnectionsGetErrors];
+
+export type ListProviderConnectionsApiV1PlatformProviderConnectionsGetResponses = {
+    /**
+     * Response List Provider Connections Api V1 Platform Provider Connections Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ListProviderConnectionsApiV1PlatformProviderConnectionsGetResponse = ListProviderConnectionsApiV1PlatformProviderConnectionsGetResponses[keyof ListProviderConnectionsApiV1PlatformProviderConnectionsGetResponses];
+
+export type CreateProviderConnectionApiV1PlatformProviderConnectionsPostData = {
+    body: PlatformConnectionCreate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/platform/provider-connections';
+};
+
+export type CreateProviderConnectionApiV1PlatformProviderConnectionsPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateProviderConnectionApiV1PlatformProviderConnectionsPostError = CreateProviderConnectionApiV1PlatformProviderConnectionsPostErrors[keyof CreateProviderConnectionApiV1PlatformProviderConnectionsPostErrors];
+
+export type CreateProviderConnectionApiV1PlatformProviderConnectionsPostResponses = {
+    /**
+     * Response Create Provider Connection Api V1 Platform Provider Connections Post
+     *
+     * Successful Response
+     */
+    201: {
+        [key: string]: unknown;
+    };
+};
+
+export type CreateProviderConnectionApiV1PlatformProviderConnectionsPostResponse = CreateProviderConnectionApiV1PlatformProviderConnectionsPostResponses[keyof CreateProviderConnectionApiV1PlatformProviderConnectionsPostResponses];
+
+export type DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Connection Uuid
+         */
+        connection_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/platform/provider-connections/{connection_uuid}';
+};
+
+export type DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteError = DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteErrors[keyof DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteErrors];
+
+export type DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteResponse = DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteResponses[keyof DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteResponses];
+
+export type GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Connection Uuid
+         */
+        connection_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/platform/provider-connections/{connection_uuid}';
+};
+
+export type GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetError = GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetErrors[keyof GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetErrors];
+
+export type GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetResponses = {
+    /**
+     * Response Get Provider Connection Api V1 Platform Provider Connections  Connection Uuid  Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetResponse = GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetResponses[keyof GetProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidGetResponses];
+
+export type UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchData = {
+    body: PlatformConnectionUpdate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Connection Uuid
+         */
+        connection_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/platform/provider-connections/{connection_uuid}';
+};
+
+export type UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchError = UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchErrors[keyof UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchErrors];
+
+export type UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchResponses = {
+    /**
+     * Response Update Provider Connection Api V1 Platform Provider Connections  Connection Uuid  Patch
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchResponse = UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchResponses[keyof UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchResponses];
+
+export type PendingProvisioningApiV1PlatformProvisioningPendingGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/platform/provisioning/pending';
+};
+
+export type PendingProvisioningApiV1PlatformProvisioningPendingGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PendingProvisioningApiV1PlatformProvisioningPendingGetError = PendingProvisioningApiV1PlatformProvisioningPendingGetErrors[keyof PendingProvisioningApiV1PlatformProvisioningPendingGetErrors];
+
+export type PendingProvisioningApiV1PlatformProvisioningPendingGetResponses = {
+    /**
+     * Response Pending Provisioning Api V1 Platform Provisioning Pending Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type PendingProvisioningApiV1PlatformProvisioningPendingGetResponse = PendingProvisioningApiV1PlatformProvisioningPendingGetResponses[keyof PendingProvisioningApiV1PlatformProvisioningPendingGetResponses];
+
+export type GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/platform/provisioning/{organization_id}';
+};
+
+export type GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetError = GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetErrors[keyof GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetErrors];
+
+export type GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetResponses = {
+    /**
+     * Response Get Provisioning Status Api V1 Platform Provisioning  Organization Id  Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetResponse = GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetResponses[keyof GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetResponses];
+
+export type ProvisionApiV1PlatformProvisioningOrganizationIdPostData = {
+    body: ProvisionRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/platform/provisioning/{organization_id}';
+};
+
+export type ProvisionApiV1PlatformProvisioningOrganizationIdPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProvisionApiV1PlatformProvisioningOrganizationIdPostError = ProvisionApiV1PlatformProvisioningOrganizationIdPostErrors[keyof ProvisionApiV1PlatformProvisioningOrganizationIdPostErrors];
+
+export type ProvisionApiV1PlatformProvisioningOrganizationIdPostResponses = {
+    /**
+     * Response Provision Api V1 Platform Provisioning  Organization Id  Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ProvisionApiV1PlatformProvisioningOrganizationIdPostResponse = ProvisionApiV1PlatformProvisioningOrganizationIdPostResponses[keyof ProvisionApiV1PlatformProvisioningOrganizationIdPostResponses];
+
+export type GetClientCatalogApiV1VoiceCatalogGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Language
+         */
+        language?: string | null;
+        /**
+         * Gender
+         */
+        gender?: string | null;
+        /**
+         * Accent
+         */
+        accent?: string | null;
+        /**
+         * Tier
+         */
+        tier?: string | null;
+        /**
+         * Use Case
+         */
+        use_case?: string | null;
+        /**
+         * Search
+         */
+        search?: string | null;
+    };
+    url: '/api/v1/voice-catalog';
+};
+
+export type GetClientCatalogApiV1VoiceCatalogGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetClientCatalogApiV1VoiceCatalogGetError = GetClientCatalogApiV1VoiceCatalogGetErrors[keyof GetClientCatalogApiV1VoiceCatalogGetErrors];
+
+export type GetClientCatalogApiV1VoiceCatalogGetResponses = {
+    /**
+     * Response Get Client Catalog Api V1 Voice Catalog Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type GetClientCatalogApiV1VoiceCatalogGetResponse = GetClientCatalogApiV1VoiceCatalogGetResponses[keyof GetClientCatalogApiV1VoiceCatalogGetResponses];
+
+export type GetCatalogFacetsApiV1VoiceCatalogFacetsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice-catalog/facets';
+};
+
+export type GetCatalogFacetsApiV1VoiceCatalogFacetsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetCatalogFacetsApiV1VoiceCatalogFacetsGetError = GetCatalogFacetsApiV1VoiceCatalogFacetsGetErrors[keyof GetCatalogFacetsApiV1VoiceCatalogFacetsGetErrors];
+
+export type GetCatalogFacetsApiV1VoiceCatalogFacetsGetResponses = {
+    /**
+     * Response Get Catalog Facets Api V1 Voice Catalog Facets Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: Array<string>;
+    };
+};
+
+export type GetCatalogFacetsApiV1VoiceCatalogFacetsGetResponse = GetCatalogFacetsApiV1VoiceCatalogFacetsGetResponses[keyof GetCatalogFacetsApiV1VoiceCatalogFacetsGetResponses];
+
+export type ListPricingApiV1VoiceCatalogAdminPricingGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/pricing';
+};
+
+export type ListPricingApiV1VoiceCatalogAdminPricingGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListPricingApiV1VoiceCatalogAdminPricingGetError = ListPricingApiV1VoiceCatalogAdminPricingGetErrors[keyof ListPricingApiV1VoiceCatalogAdminPricingGetErrors];
+
+export type ListPricingApiV1VoiceCatalogAdminPricingGetResponses = {
+    /**
+     * Response List Pricing Api V1 Voice Catalog Admin Pricing Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ListPricingApiV1VoiceCatalogAdminPricingGetResponse = ListPricingApiV1VoiceCatalogAdminPricingGetResponses[keyof ListPricingApiV1VoiceCatalogAdminPricingGetResponses];
+
+export type UpsertPricingApiV1VoiceCatalogAdminPricingPutData = {
+    body: ProviderPricingUpsert;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/pricing';
+};
+
+export type UpsertPricingApiV1VoiceCatalogAdminPricingPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpsertPricingApiV1VoiceCatalogAdminPricingPutError = UpsertPricingApiV1VoiceCatalogAdminPricingPutErrors[keyof UpsertPricingApiV1VoiceCatalogAdminPricingPutErrors];
+
+export type UpsertPricingApiV1VoiceCatalogAdminPricingPutResponses = {
+    /**
+     * Response Upsert Pricing Api V1 Voice Catalog Admin Pricing Put
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type UpsertPricingApiV1VoiceCatalogAdminPricingPutResponse = UpsertPricingApiV1VoiceCatalogAdminPricingPutResponses[keyof UpsertPricingApiV1VoiceCatalogAdminPricingPutResponses];
+
+export type DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Provider
+         */
+        provider: string;
+    };
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/pricing/{provider}';
+};
+
+export type DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteError = DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteErrors[keyof DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteErrors];
+
+export type DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteResponse = DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteResponses[keyof DeletePricingApiV1VoiceCatalogAdminPricingProviderDeleteResponses];
+
+export type GetTiersApiV1VoiceCatalogAdminTiersGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/tiers';
+};
+
+export type GetTiersApiV1VoiceCatalogAdminTiersGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetTiersApiV1VoiceCatalogAdminTiersGetError = GetTiersApiV1VoiceCatalogAdminTiersGetErrors[keyof GetTiersApiV1VoiceCatalogAdminTiersGetErrors];
+
+export type GetTiersApiV1VoiceCatalogAdminTiersGetResponses = {
+    /**
+     * Response Get Tiers Api V1 Voice Catalog Admin Tiers Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type GetTiersApiV1VoiceCatalogAdminTiersGetResponse = GetTiersApiV1VoiceCatalogAdminTiersGetResponses[keyof GetTiersApiV1VoiceCatalogAdminTiersGetResponses];
+
+export type ListEntriesApiV1VoiceCatalogAdminEntriesGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/entries';
+};
+
+export type ListEntriesApiV1VoiceCatalogAdminEntriesGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListEntriesApiV1VoiceCatalogAdminEntriesGetError = ListEntriesApiV1VoiceCatalogAdminEntriesGetErrors[keyof ListEntriesApiV1VoiceCatalogAdminEntriesGetErrors];
+
+export type ListEntriesApiV1VoiceCatalogAdminEntriesGetResponses = {
+    /**
+     * Response List Entries Api V1 Voice Catalog Admin Entries Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ListEntriesApiV1VoiceCatalogAdminEntriesGetResponse = ListEntriesApiV1VoiceCatalogAdminEntriesGetResponses[keyof ListEntriesApiV1VoiceCatalogAdminEntriesGetResponses];
+
+export type CreateEntryApiV1VoiceCatalogAdminEntriesPostData = {
+    body: VoiceCatalogEntryCreate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/entries';
+};
+
+export type CreateEntryApiV1VoiceCatalogAdminEntriesPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateEntryApiV1VoiceCatalogAdminEntriesPostError = CreateEntryApiV1VoiceCatalogAdminEntriesPostErrors[keyof CreateEntryApiV1VoiceCatalogAdminEntriesPostErrors];
+
+export type CreateEntryApiV1VoiceCatalogAdminEntriesPostResponses = {
+    /**
+     * Response Create Entry Api V1 Voice Catalog Admin Entries Post
+     *
+     * Successful Response
+     */
+    201: {
+        [key: string]: unknown;
+    };
+};
+
+export type CreateEntryApiV1VoiceCatalogAdminEntriesPostResponse = CreateEntryApiV1VoiceCatalogAdminEntriesPostResponses[keyof CreateEntryApiV1VoiceCatalogAdminEntriesPostResponses];
+
+export type DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Entry Uuid
+         */
+        entry_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/entries/{entry_uuid}';
+};
+
+export type DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteError = DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteErrors[keyof DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteErrors];
+
+export type DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteResponse = DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteResponses[keyof DeleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDeleteResponses];
+
+export type UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchData = {
+    body: VoiceCatalogEntryUpdate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Entry Uuid
+         */
+        entry_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/voice-catalog/admin/entries/{entry_uuid}';
+};
+
+export type UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchError = UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchErrors[keyof UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchErrors];
+
+export type UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchResponses = {
+    /**
+     * Response Update Entry Api V1 Voice Catalog Admin Entries  Entry Uuid  Patch
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchResponse = UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchResponses[keyof UpdateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatchResponses];
+
+export type GetWalletApiV1BillingWalletGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/billing/wallet';
+};
+
+export type GetWalletApiV1BillingWalletGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWalletApiV1BillingWalletGetError = GetWalletApiV1BillingWalletGetErrors[keyof GetWalletApiV1BillingWalletGetErrors];
+
+export type GetWalletApiV1BillingWalletGetResponses = {
+    /**
+     * Response Get Wallet Api V1 Billing Wallet Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetWalletApiV1BillingWalletGetResponse = GetWalletApiV1BillingWalletGetResponses[keyof GetWalletApiV1BillingWalletGetResponses];
+
+export type GetLedgerApiV1BillingLedgerGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/api/v1/billing/ledger';
+};
+
+export type GetLedgerApiV1BillingLedgerGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetLedgerApiV1BillingLedgerGetError = GetLedgerApiV1BillingLedgerGetErrors[keyof GetLedgerApiV1BillingLedgerGetErrors];
+
+export type GetLedgerApiV1BillingLedgerGetResponses = {
+    /**
+     * Response Get Ledger Api V1 Billing Ledger Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type GetLedgerApiV1BillingLedgerGetResponse = GetLedgerApiV1BillingLedgerGetResponses[keyof GetLedgerApiV1BillingLedgerGetResponses];
+
+export type ListTopUpsApiV1BillingTopUpsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Status
+         */
+        status?: string | null;
+    };
+    url: '/api/v1/billing/top-ups';
+};
+
+export type ListTopUpsApiV1BillingTopUpsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListTopUpsApiV1BillingTopUpsGetError = ListTopUpsApiV1BillingTopUpsGetErrors[keyof ListTopUpsApiV1BillingTopUpsGetErrors];
+
+export type ListTopUpsApiV1BillingTopUpsGetResponses = {
+    /**
+     * Response List Top Ups Api V1 Billing Top Ups Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ListTopUpsApiV1BillingTopUpsGetResponse = ListTopUpsApiV1BillingTopUpsGetResponses[keyof ListTopUpsApiV1BillingTopUpsGetResponses];
+
+export type CreateTopUpApiV1BillingTopUpsPostData = {
+    body: TopUpCreate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/billing/top-ups';
+};
+
+export type CreateTopUpApiV1BillingTopUpsPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateTopUpApiV1BillingTopUpsPostError = CreateTopUpApiV1BillingTopUpsPostErrors[keyof CreateTopUpApiV1BillingTopUpsPostErrors];
+
+export type CreateTopUpApiV1BillingTopUpsPostResponses = {
+    /**
+     * Response Create Top Up Api V1 Billing Top Ups Post
+     *
+     * Successful Response
+     */
+    201: {
+        [key: string]: unknown;
+    };
+};
+
+export type CreateTopUpApiV1BillingTopUpsPostResponse = CreateTopUpApiV1BillingTopUpsPostResponses[keyof CreateTopUpApiV1BillingTopUpsPostResponses];
+
+export type ListInvoicesApiV1BillingInvoicesGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Status
+         */
+        status?: string | null;
+    };
+    url: '/api/v1/billing/invoices';
+};
+
+export type ListInvoicesApiV1BillingInvoicesGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListInvoicesApiV1BillingInvoicesGetError = ListInvoicesApiV1BillingInvoicesGetErrors[keyof ListInvoicesApiV1BillingInvoicesGetErrors];
+
+export type ListInvoicesApiV1BillingInvoicesGetResponses = {
+    /**
+     * Response List Invoices Api V1 Billing Invoices Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type ListInvoicesApiV1BillingInvoicesGetResponse = ListInvoicesApiV1BillingInvoicesGetResponses[keyof ListInvoicesApiV1BillingInvoicesGetResponses];
+
+export type CreateInvoiceApiV1BillingInvoicesPostData = {
+    body: InvoiceCreate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/billing/invoices';
+};
+
+export type CreateInvoiceApiV1BillingInvoicesPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateInvoiceApiV1BillingInvoicesPostError = CreateInvoiceApiV1BillingInvoicesPostErrors[keyof CreateInvoiceApiV1BillingInvoicesPostErrors];
+
+export type CreateInvoiceApiV1BillingInvoicesPostResponses = {
+    /**
+     * Response Create Invoice Api V1 Billing Invoices Post
+     *
+     * Successful Response
+     */
+    201: {
+        [key: string]: unknown;
+    };
+};
+
+export type CreateInvoiceApiV1BillingInvoicesPostResponse = CreateInvoiceApiV1BillingInvoicesPostResponses[keyof CreateInvoiceApiV1BillingInvoicesPostResponses];
+
+export type AdminListTopUpsApiV1BillingAdminTopUpsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Status
+         */
+        status?: string | null;
+    };
+    url: '/api/v1/billing/admin/top-ups';
+};
+
+export type AdminListTopUpsApiV1BillingAdminTopUpsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminListTopUpsApiV1BillingAdminTopUpsGetError = AdminListTopUpsApiV1BillingAdminTopUpsGetErrors[keyof AdminListTopUpsApiV1BillingAdminTopUpsGetErrors];
+
+export type AdminListTopUpsApiV1BillingAdminTopUpsGetResponses = {
+    /**
+     * Response Admin List Top Ups Api V1 Billing Admin Top Ups Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type AdminListTopUpsApiV1BillingAdminTopUpsGetResponse = AdminListTopUpsApiV1BillingAdminTopUpsGetResponses[keyof AdminListTopUpsApiV1BillingAdminTopUpsGetResponses];
+
+export type AdminMarkPaidApiV1BillingAdminTopUpsRequestIdPayPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Request Id
+         */
+        request_id: number;
+    };
+    query?: never;
+    url: '/api/v1/billing/admin/top-ups/{request_id}/pay';
+};
+
+export type AdminMarkPaidApiV1BillingAdminTopUpsRequestIdPayPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminMarkPaidApiV1BillingAdminTopUpsRequestIdPayPostError = AdminMarkPaidApiV1BillingAdminTopUpsRequestIdPayPostErrors[keyof AdminMarkPaidApiV1BillingAdminTopUpsRequestIdPayPostErrors];
+
+export type AdminMarkPaidApiV1BillingAdminTopUpsRequestIdPayPostResponses = {
+    /**
+     * Response Admin Mark Paid Api V1 Billing Admin Top Ups  Request Id  Pay Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type AdminMarkPaidApiV1BillingAdminTopUpsRequestIdPayPostResponse = AdminMarkPaidApiV1BillingAdminTopUpsRequestIdPayPostResponses[keyof AdminMarkPaidApiV1BillingAdminTopUpsRequestIdPayPostResponses];
+
+export type AdminRejectApiV1BillingAdminTopUpsRequestIdRejectPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Request Id
+         */
+        request_id: number;
+    };
+    query?: never;
+    url: '/api/v1/billing/admin/top-ups/{request_id}/reject';
+};
+
+export type AdminRejectApiV1BillingAdminTopUpsRequestIdRejectPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminRejectApiV1BillingAdminTopUpsRequestIdRejectPostError = AdminRejectApiV1BillingAdminTopUpsRequestIdRejectPostErrors[keyof AdminRejectApiV1BillingAdminTopUpsRequestIdRejectPostErrors];
+
+export type AdminRejectApiV1BillingAdminTopUpsRequestIdRejectPostResponses = {
+    /**
+     * Response Admin Reject Api V1 Billing Admin Top Ups  Request Id  Reject Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type AdminRejectApiV1BillingAdminTopUpsRequestIdRejectPostResponse = AdminRejectApiV1BillingAdminTopUpsRequestIdRejectPostResponses[keyof AdminRejectApiV1BillingAdminTopUpsRequestIdRejectPostResponses];
+
+export type AdminListInvoicesApiV1BillingAdminInvoicesGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Status
+         */
+        status?: string | null;
+    };
+    url: '/api/v1/billing/admin/invoices';
+};
+
+export type AdminListInvoicesApiV1BillingAdminInvoicesGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminListInvoicesApiV1BillingAdminInvoicesGetError = AdminListInvoicesApiV1BillingAdminInvoicesGetErrors[keyof AdminListInvoicesApiV1BillingAdminInvoicesGetErrors];
+
+export type AdminListInvoicesApiV1BillingAdminInvoicesGetResponses = {
+    /**
+     * Response Admin List Invoices Api V1 Billing Admin Invoices Get
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type AdminListInvoicesApiV1BillingAdminInvoicesGetResponse = AdminListInvoicesApiV1BillingAdminInvoicesGetResponses[keyof AdminListInvoicesApiV1BillingAdminInvoicesGetResponses];
+
+export type AdminPushInvoiceApiV1BillingAdminInvoicesInvoiceIdPushPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Invoice Id
+         */
+        invoice_id: number;
+    };
+    query?: never;
+    url: '/api/v1/billing/admin/invoices/{invoice_id}/push';
+};
+
+export type AdminPushInvoiceApiV1BillingAdminInvoicesInvoiceIdPushPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminPushInvoiceApiV1BillingAdminInvoicesInvoiceIdPushPostError = AdminPushInvoiceApiV1BillingAdminInvoicesInvoiceIdPushPostErrors[keyof AdminPushInvoiceApiV1BillingAdminInvoicesInvoiceIdPushPostErrors];
+
+export type AdminPushInvoiceApiV1BillingAdminInvoicesInvoiceIdPushPostResponses = {
+    /**
+     * Response Admin Push Invoice Api V1 Billing Admin Invoices  Invoice Id  Push Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type AdminPushInvoiceApiV1BillingAdminInvoicesInvoiceIdPushPostResponse = AdminPushInvoiceApiV1BillingAdminInvoicesInvoiceIdPushPostResponses[keyof AdminPushInvoiceApiV1BillingAdminInvoicesInvoiceIdPushPostResponses];
+
+export type AdminRetryFailedApiV1BillingAdminInvoicesRetryFailedPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/billing/admin/invoices/retry-failed';
+};
+
+export type AdminRetryFailedApiV1BillingAdminInvoicesRetryFailedPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminRetryFailedApiV1BillingAdminInvoicesRetryFailedPostError = AdminRetryFailedApiV1BillingAdminInvoicesRetryFailedPostErrors[keyof AdminRetryFailedApiV1BillingAdminInvoicesRetryFailedPostErrors];
+
+export type AdminRetryFailedApiV1BillingAdminInvoicesRetryFailedPostResponses = {
+    /**
+     * Response Admin Retry Failed Api V1 Billing Admin Invoices Retry Failed Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: number;
+    };
+};
+
+export type AdminRetryFailedApiV1BillingAdminInvoicesRetryFailedPostResponse = AdminRetryFailedApiV1BillingAdminInvoicesRetryFailedPostResponses[keyof AdminRetryFailedApiV1BillingAdminInvoicesRetryFailedPostResponses];
+
+export type AdminAdjustApiV1BillingAdminAdjustmentsPostData = {
+    body: AdjustRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    url: '/api/v1/billing/admin/adjustments';
+};
+
+export type AdminAdjustApiV1BillingAdminAdjustmentsPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdminAdjustApiV1BillingAdminAdjustmentsPostError = AdminAdjustApiV1BillingAdminAdjustmentsPostErrors[keyof AdminAdjustApiV1BillingAdminAdjustmentsPostErrors];
+
+export type AdminAdjustApiV1BillingAdminAdjustmentsPostResponses = {
+    /**
+     * Response Admin Adjust Api V1 Billing Admin Adjustments Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type AdminAdjustApiV1BillingAdminAdjustmentsPostResponse = AdminAdjustApiV1BillingAdminAdjustmentsPostResponses[keyof AdminAdjustApiV1BillingAdminAdjustmentsPostResponses];
 
 export type GetSignedUrlApiV1S3SignedUrlGetData = {
     body?: never;
@@ -17685,6 +19460,50 @@ export type GetNodeTypeApiV1NodeTypesNameGetResponses = {
 };
 
 export type GetNodeTypeApiV1NodeTypesNameGetResponse = GetNodeTypeApiV1NodeTypesNameGetResponses[keyof GetNodeTypeApiV1NodeTypesNameGetResponses];
+
+export type CreateAgentStreamTokenData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Uuid
+         */
+        workflow_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/agent-stream/{workflow_uuid}/token';
+};
+
+export type CreateAgentStreamTokenErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateAgentStreamTokenError = CreateAgentStreamTokenErrors[keyof CreateAgentStreamTokenErrors];
+
+export type CreateAgentStreamTokenResponses = {
+    /**
+     * Successful Response
+     */
+    200: AgentStreamTokenResponse;
+};
+
+export type CreateAgentStreamTokenResponse = CreateAgentStreamTokenResponses[keyof CreateAgentStreamTokenResponses];
 
 export type HealthApiV1HealthGetData = {
     body?: never;

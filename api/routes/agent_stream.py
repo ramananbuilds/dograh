@@ -4,7 +4,11 @@ A single ``/agent-stream/{provider_name}/{workflow_uuid}`` socket where a
 caller can drive an agent run. The provider is part of the URL path;
 provider-specific call metadata is read from that provider's stream protocol.
 
-Auth: the workflow UUID itself acts as the identifier — no API key.
+Auth: the workflow UUID is only an identifier — the UI shows it to users as a
+copyable "Agent UUID" — so the caller must also present ``?token=``, signed
+with that workflow's per-workflow secret (``api.services.auth.agent_stream_token``).
+An unsigned socket is closed before it can reach a concurrency slot or start a
+billable run.
 Routing: when ``/{provider_name}`` matches a telephony provider, we
 dispatch to that provider's ``handle_external_websocket``.
 """
@@ -18,6 +22,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from api.db import db_client
 from api.enums import CallType, WorkflowRunState
+from api.services.auth.agent_stream_token import verify_stream_token
 from api.services.call_concurrency import (
     CallConcurrencyLimitError,
     call_concurrency,
@@ -44,6 +49,8 @@ async def agent_stream_websocket(
     await websocket.accept()
     params = dict(websocket.query_params)
     params.pop("provider", None)
+    # Signing token is ours, not provider metadata: never forward it onwards.
+    stream_token = params.pop("token", None)
 
     spec = telephony_registry.get_optional(provider_name)
     if spec is None:
@@ -55,6 +62,31 @@ async def agent_stream_websocket(
     if not workflow:
         logger.warning(f"agent-stream workflow {workflow_uuid} not found")
         await websocket.close(code=1008, reason="Workflow not found")
+        return
+
+    # Authenticate before anything billable: an unsigned caller must not be able
+    # to take a concurrency slot, create a run, or reach the quota check.
+    secret = await db_client.get_agent_stream_secret(workflow.id)
+    if secret is None or not verify_stream_token(
+        token=stream_token,
+        workflow_uuid=workflow_uuid,
+        secret_hash=secret.secret_hash,
+    ):
+        logger.warning(
+            f"agent-stream rejected: missing or invalid token for workflow {workflow_uuid}"
+        )
+        await websocket.close(code=1008, reason="Invalid or missing stream token")
+        return
+
+    # The signed URL is issued to the workflow owner, so the owner is the actor
+    # for quota and membership checks. Without an actor those checks are skipped
+    # entirely, which is the hole this whole path is closing.
+    actor_user = await db_client.get_user_by_id(workflow.user_id)
+    if actor_user is None:
+        logger.warning(
+            f"agent-stream rejected: workflow {workflow_uuid} has no owner user"
+        )
+        await websocket.close(code=1008, reason="Workflow owner not found")
         return
 
     try:
@@ -97,6 +129,7 @@ async def agent_stream_websocket(
         workflow_id=workflow.id,
         organization_id=workflow.organization_id,
         workflow_run_id=workflow_run.id,
+        actor_user=actor_user,
     )
     if not quota_result.has_quota:
         logger.warning(

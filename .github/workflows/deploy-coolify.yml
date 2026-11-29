@@ -1,0 +1,139 @@
+name: Deploy to Coolify
+
+# Deploys the WHOLE stack — api, ui, postgres, redis, minio, coturn, nginx —
+# to Coolify whenever a push lands on the deploy branch.
+#
+# Everything lives remotely on Coolify. You reach it from your local machine
+# over HTTPS; there is no local backend to run.
+#
+# ─── Required repository secrets ───────────────────────────────────────────────
+#   COOLIFY_DEPLOY_WEBHOOK   (preferred)
+#     Coolify → your resource → Deploy Webhook. Scoped to one resource,
+#     revocable on its own, triggers the same pipeline as the UI's Deploy button.
+#
+#   — or —
+#
+#   COOLIFY_URL        e.g. https://coolify.example.com
+#   COOLIFY_API_TOKEN  Coolify → Settings → API Tokens
+#
+# ─── How Coolify gets the code ─────────────────────────────────────────────────
+# Coolify clones this repo itself (Git settings → your fork). This workflow does
+# NOT upload code; it only tells Coolify "redeploy now." Coolify pulls the
+# commit it's configured to track.
+#
+# IMPORTANT: make sure that tracked branch IS this one. If Coolify watches
+# `main` and this workflow fires on `deploy`, Coolify will redeploy `main` —
+# the old commit — and you'll think the deploy did nothing.
+
+on:
+  push:
+    branches:
+      - deploy # ← must match the branch Coolify is configured to track
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Why you're triggering this manually (for the log only)"
+        required: false
+        default: "manual dispatch"
+
+# Never let two deploys race — Coolify would build the same tree twice and the
+# second would clobber the first mid-rollout.
+concurrency:
+  group: coolify-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Trigger Coolify redeploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Confirm a trigger is configured
+        id: guard
+        env:
+          WEBHOOK: ${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}
+          URL: ${{ secrets.COOLIFY_URL }}
+          TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+        run: |
+          if [ -z "$WEBHOOK" ] && { [ -z "$URL" ] || [ -z "$TOKEN" ]; }; then
+            echo "::error::Set COOLIFY_DEPLOY_WEBHOOK, or both COOLIFY_URL and COOLIFY_API_TOKEN."
+            exit 1
+          fi
+          if [ -n "$WEBHOOK" ]; then
+            echo "mode=webhook" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=api" >> "$GITHUB_OUTPUT"
+          fi
+
+      # ── Path A: per-resource deploy webhook (preferred) ──────────────────────
+      - name: Trigger via deploy webhook
+        if: steps.guard.outputs.mode == 'webhook'
+        env:
+          WEBHOOK: ${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}
+        run: |
+          # --fail-with-body so a 4xx surfaces Coolify's JSON error instead of a
+          # bare "curl: (22)" — bad tokens otherwise look like a curl bug.
+          status=$(curl --silent --show-error --fail-with-body \
+            --output response.json --write-out '%{http_code}' \
+            --request GET "$WEBHOOK")
+
+          echo "HTTP $status"
+          cat response.json 2>/dev/null || true
+          echo
+
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Coolify webhook returned HTTP $status"
+            exit 1
+          fi
+
+      # ── Path B: REST API ────────────────────────────────────────────────────
+      - name: Trigger via API
+        if: steps.guard.outputs.mode == 'api'
+        env:
+          URL: ${{ secrets.COOLIFY_URL }}
+          TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+        run: |
+          api="${URL%/}/api/v1/deploy"
+          status=$(curl --silent --show-error --fail-with-body \
+            --output response.json --write-out '%{http_code}' \
+            --request GET \
+            --header "Authorization: Bearer $TOKEN" \
+            --header 'accept: application/json' \
+            "$api")
+
+          echo "HTTP $status"
+          cat response.json 2>/dev/null || true
+          echo
+
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Coolify API returned HTTP $status"
+            exit 1
+          fi
+
+      - name: Summary
+        if: success()
+        env:
+          REASON: ${{ github.event.inputs.reason }}
+        run: |
+          {
+            echo "### Coolify deploy triggered"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`${GITHUB_SHA::8}\` |"
+            echo "| Branch | \`${GITHUB_REF_NAME}\` |"
+            echo "| Actor | $GITHUB_ACTOR |"
+            echo "| Scope | full stack (api, ui, datastores, coturn) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$REASON" ]; then
+            echo "| Reason | $REASON |" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          echo
+          echo "Coolify is now pulling \`${GITHUB_REF_NAME}\` and rebuilding."
+          echo "Watch progress in the Coolify UI — this workflow returns as soon"
+          echo "as the trigger is accepted and does not wait for the rollout."

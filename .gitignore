@@ -31,3 +31,7 @@ node_modules/
 .superpowers/
 docs/superpowers/
 .gstack/
+
+# Local MCP server config — holds API tokens, must never be committed.
+# Use .mcp.json.example as the template and keep the real one untracked.
+.mcp.json
