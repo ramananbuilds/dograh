@@ -168,8 +168,12 @@ async def test_materialize_raises_when_platform_has_no_such_provider(db_session)
 @pytest.mark.asyncio
 async def test_new_organization_is_pending(db_session):
     _, org = await _make_org(db_session, "pending")
-    assert await is_organization_provisioned(org.id) is False
+    # Gate is opt-in: no provisioning row keeps legacy/self-hosted orgs allowed,
+    # while an explicit pending record blocks until provisioned.
+    assert await is_organization_provisioned(org.id) is True
     assert (await provisioning_status(org.id))["status"] == "pending"
+    await db_session.record_provisioning_pending(org.id)
+    assert await is_organization_provisioned(org.id) is False
 
 
 @pytest.mark.asyncio

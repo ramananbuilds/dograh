@@ -93,7 +93,9 @@ class DefaultConfigurationsResponse(BaseModel):
 
 
 @router.get("/configurations/defaults")
-async def get_default_configurations() -> DefaultConfigurationsResponse:
+async def get_default_configurations(
+    _user: UserModel = Depends(get_user),
+) -> DefaultConfigurationsResponse:
     configurations = {
         "llm": {
             provider: model_cls.model_json_schema()

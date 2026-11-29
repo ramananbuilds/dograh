@@ -32,24 +32,35 @@ def _duration_seconds(run: Any) -> int:
 async def _resolve_price(run: Any) -> dict[str, Any]:
     """The catalog entry and per-minute price this run should be billed at.
 
-    The entry is named in the run's ``initial_context`` by the client-built
-    agent that started it. A run that predates the catalog, or one built against
-    an org-configured voice, names no entry and is billed at zero — deliberately:
-    the alternative is guessing a price, and a guessed price in a ledger is
-    worse than a free call.
+    Checks ``initial_context["voice_catalog_entry_uuid"]`` first (stamped by
+    catalog-driven callers). When absent, falls back to the run's pinned TTS
+    provider + voice in ``model_configuration_snapshot`` so runs created from
+    the agent editor or provisioned org defaults still resolve against the
+    voice catalog instead of silently billing at zero.
     """
+    entry = None
     context = getattr(run, "initial_context", None) or {}
     entry_uuid = context.get("voice_catalog_entry_uuid")
-    if not entry_uuid:
-        return {"entry": None, "price_per_minute_usd": 0.0}
-
-    entry = await db_client.get_voice_catalog_entry(str(entry_uuid), active_only=False)
-    if entry is None:
-        logger.warning(
-            "Run {} names unknown catalog entry {}",
-            getattr(run, "id", None),
-            entry_uuid,
+    if entry_uuid:
+        entry = await db_client.get_voice_catalog_entry(
+            str(entry_uuid), active_only=False
         )
+        if entry is None:
+            logger.warning(
+                "Run {} names unknown catalog entry {}",
+                getattr(run, "id", None),
+                entry_uuid,
+            )
+            return {"entry": None, "price_per_minute_usd": 0.0}
+
+    if entry is None:
+        tts_provider, tts_voice = _tts_provider_and_voice_from_run(run)
+        if tts_provider and tts_voice:
+            entry = await db_client.get_voice_catalog_entry_by_voice_id(
+                tts_provider, tts_voice
+            )
+
+    if entry is None:
         return {"entry": None, "price_per_minute_usd": 0.0}
 
     from api.services.voice_catalog.pricing import compute_price_per_minute
@@ -60,6 +71,21 @@ async def _resolve_price(run: Any) -> dict[str, Any]:
             await _base_rate(entry.provider), entry.tier
         ),
     }
+
+
+def _tts_provider_and_voice_from_run(run: Any) -> tuple[str | None, str | None]:
+    """Extract (provider, voice_id) from the run's pinned model snapshot."""
+    snapshot = getattr(run, "model_configuration_snapshot", None) or {}
+    services = snapshot.get("services") if isinstance(snapshot, dict) else None
+    tts = services.get("tts") if isinstance(services, dict) else None
+    if not isinstance(tts, dict):
+        return None, None
+    provider = tts.get("provider")
+    settings = tts.get("settings")
+    voice = settings.get("voice") if isinstance(settings, dict) else None
+    if not provider or not voice:
+        return None, None
+    return str(provider), str(voice)
 
 
 async def _base_rate(provider: str | None) -> float:

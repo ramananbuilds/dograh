@@ -279,3 +279,52 @@ async def test_delete_removes_the_entry(db_session):
     assert await db_session.delete_voice_catalog_entry(entry.uuid) is True
     assert await db_session.get_voice_catalog_entry(entry.uuid) is None
     assert await db_session.delete_voice_catalog_entry(entry.uuid) is False
+
+
+@pytest.mark.asyncio
+async def test_import_platform_voices_skips_existing_and_creates_new(
+    db_session, monkeypatch
+):
+    import uuid
+    from types import SimpleNamespace
+
+    from api.routes.voice_catalog import (
+        VoiceCatalogImportRequest,
+        import_platform_voices,
+    )
+    from api.schemas.voices import VoiceInfo, VoicesResponse
+
+    existing_id = f"imp-existing-{uuid.uuid4().hex[:6]}"
+    new_id = f"imp-new-{uuid.uuid4().hex[:6]}"
+    await _price(db_session, "elevenlabs", 0.10)
+    await _entry(db_session, voice_id=existing_id, name="Existing")
+
+    async def fake_voices(provider: str, **_kwargs):
+        return VoicesResponse(
+            provider=provider,
+            voices=[
+                VoiceInfo(voice_id=existing_id, name="Existing"),
+                VoiceInfo(
+                    voice_id=new_id,
+                    name="Imported Voice",
+                    description="Warm",
+                    language="en",
+                    gender="female",
+                ),
+            ],
+        )
+
+    monkeypatch.setattr(
+        "api.services.configuration.voice_catalog.get_platform_connection_voices",
+        fake_voices,
+    )
+
+    result = await import_platform_voices(
+        VoiceCatalogImportRequest(provider="elevenlabs", tier="standard"),
+        _user=SimpleNamespace(id=1),
+    )
+
+    assert result["created_count"] == 1
+    assert result["skipped_count"] == 1
+    assert result["entries"][0]["voice_id"] == new_id
+    assert result["entries"][0]["price_per_minute_usd"] == 0.15

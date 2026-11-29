@@ -361,6 +361,65 @@ async def test_metering_charges_a_real_run(db_session):
 
 
 @pytest.mark.asyncio
+async def test_metering_falls_back_to_model_configuration_snapshot_voice(db_session):
+    org = await _org(db_session, "meter-snapshot")
+    user, _ = await db_session.get_or_create_user_by_provider_id("meter-snap-user")
+    await ensure_wallet(org.id)
+
+    voice_id = f"snap-v-{uuid.uuid4().hex[:8]}"
+    await db_session.upsert_provider_pricing(
+        "elevenlabs", base_rate_per_minute_usd=0.10
+    )
+    await db_session.create_voice_catalog_entry(
+        provider="elevenlabs",
+        voice_id=voice_id,
+        name="Snapshot Voice",
+        tier="premium",
+    )
+
+    workflow = await db_session.create_workflow(
+        name=f"meter-snap-wf-{uuid.uuid4().hex[:6]}",
+        workflow_definition={"nodes": [], "edges": []},
+        user_id=user.id,
+        organization_id=org.id,
+    )
+    run = await db_session.create_workflow_run(
+        name="snapshot metered run",
+        workflow_id=workflow.id,
+        mode="voice",
+        user_id=user.id,
+        organization_id=org.id,
+        initial_context={},
+    )
+    await db_session.store_model_configuration_snapshot_if_absent(
+        run.id,
+        org.id,
+        {
+            "version": 3,
+            "mode": "pipeline",
+            "services": {
+                "tts": {
+                    "provider": "elevenlabs",
+                    "settings": {"voice": voice_id},
+                }
+            },
+        },
+    )
+    await db_session.update_workflow_run(
+        run.id, usage_info={"call_duration_seconds": 60}
+    )
+
+    await metering.record_run_usage(run.id)
+
+    # 60s at $0.25/min (0.10 base x premium 2.5) = $0.25.
+    assert await get_balance_micros(org.id) == SIGNUP_GRANT_MICROS - 250_000
+    rows = await list_ledger(org.id)
+    assert len(rows) == 1
+    assert rows[0].cost_micros == 250_000
+    assert rows[0].voice_name == "Snapshot Voice"
+
+
+@pytest.mark.asyncio
 async def test_metering_records_a_zero_cost_row_when_the_balance_is_gone(db_session):
     from api.db.models import WalletModel
 

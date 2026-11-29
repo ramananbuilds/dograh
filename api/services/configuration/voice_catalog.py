@@ -16,10 +16,9 @@ from api.services.configuration.voice_catalog_adapters import (
 from api.utils.url_security import validate_user_configured_service_url
 
 
-async def get_connection_voices(
+async def _fetch_connection_voices(
     provider: str,
-    organization_id: int,
-    connection_uuid: str,
+    connection,
     *,
     model: str | None = None,
     language: str | None = None,
@@ -33,16 +32,11 @@ async def get_connection_voices(
             status_code=400, detail="Voice catalog is not supported for this provider"
         )
     name = catalog_type.name
-    connection = await db_client.get_provider_connection(
-        organization_id, connection_uuid
-    )
-    if connection is None:
-        raise HTTPException(status_code=404, detail="Provider connection not found")
     if connection.provider != provider:
         raise HTTPException(
             status_code=400, detail=f"Select a {name} provider connection"
         )
-    keys = connection.credentials.get("api_key")
+    keys = (connection.credentials or {}).get("api_key")
     # Select from the pool once; pagination must keep using the same account.
     api_key = choice(keys) if isinstance(keys, list) and keys else keys
     if catalog_type.auth_header and (
@@ -55,7 +49,7 @@ async def get_connection_voices(
         catalog = create_voice_catalog(
             provider,
             api_key=api_key,
-            base_url=connection.connection_settings.get("base_url"),
+            base_url=(connection.connection_settings or {}).get("base_url"),
         )
         if catalog.url:
             await asyncio.to_thread(
@@ -133,4 +127,64 @@ async def get_connection_voices(
     return VoicesResponse(
         provider=provider,
         voices=sorted(filtered.values(), key=lambda voice: voice.name.casefold()),
+    )
+
+
+async def get_connection_voices(
+    provider: str,
+    organization_id: int,
+    connection_uuid: str,
+    *,
+    model: str | None = None,
+    language: str | None = None,
+    q: str | None = None,
+    gender: str | None = None,
+    accent: str | None = None,
+) -> VoicesResponse:
+    connection = await db_client.get_provider_connection(
+        organization_id, connection_uuid
+    )
+    if connection is None:
+        raise HTTPException(status_code=404, detail="Provider connection not found")
+    return await _fetch_connection_voices(
+        provider,
+        connection,
+        model=model,
+        language=language,
+        q=q,
+        gender=gender,
+        accent=accent,
+    )
+
+
+async def get_platform_connection_voices(
+    provider: str,
+    *,
+    model: str | None = None,
+    language: str | None = None,
+    q: str | None = None,
+    gender: str | None = None,
+    accent: str | None = None,
+) -> VoicesResponse:
+    """List voices using the platform's own active connection for ``provider``."""
+    from api.services.configuration.platform_connections import (
+        PlatformConnectionNotFound,
+        resolve_platform_connection,
+    )
+
+    try:
+        connection = await resolve_platform_connection(provider)
+    except PlatformConnectionNotFound:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No active platform connection configured for {provider}",
+        ) from None
+    return await _fetch_connection_voices(
+        provider,
+        connection,
+        model=model,
+        language=language,
+        q=q,
+        gender=gender,
+        accent=accent,
     )

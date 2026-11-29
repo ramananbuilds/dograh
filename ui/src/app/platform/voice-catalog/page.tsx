@@ -1,9 +1,11 @@
 "use client";
 
-import { Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Download, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { client } from '@/client/client.gen';
 import {
   createEntryApiV1VoiceCatalogAdminEntriesPost,
   deleteEntryApiV1VoiceCatalogAdminEntriesEntryUuidDelete,
@@ -88,6 +90,9 @@ export default function VoiceCatalogAdminPage() {
   const [tiers, setTiers] = useState<Tier[]>(TIER_FALLBACK);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importProvider, setImportProvider] = useState('elevenlabs');
+  const [importTier, setImportTier] = useState('standard');
 
   // New-entry form. Kept in state rather than a nested component so the tier
   // list and the pricing list stay in one place.
@@ -254,15 +259,54 @@ export default function VoiceCatalogAdminPage() {
     }
   };
 
+  const handleImportFromProvider = async () => {
+    const provider = importProvider.trim();
+    if (!provider) {
+      toast.error('Enter a platform provider name to import from.');
+      return;
+    }
+    setImporting(true);
+    try {
+      const response = await client.post({
+        url: '/api/v1/voice-catalog/admin/import',
+        body: { provider, tier: importTier },
+      });
+      if (response.error) {
+        toast.error(
+          detailFromError(response.error, `Failed to import voices from ${provider}`),
+        );
+        return;
+      }
+      const data = response.data as
+        | { created_count?: number; skipped_count?: number }
+        | undefined;
+      toast.success(
+        `Imported ${data?.created_count ?? 0} voices (${data?.skipped_count ?? 0} already present)`,
+      );
+      await load();
+    } catch (error) {
+      toast.error(
+        detailFromError(error, `Failed to import voices from ${provider}`),
+      );
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <PageLayout
       title="Voice catalog"
       description="Set what the platform pays per minute, then place each voice in a quality tier. The client price is the base rate multiplied by the tier — clients never see the base rate."
       actions={
-        <Button variant="outline" onClick={() => void load()} disabled={loading}>
-          <RefreshCw className={loading ? 'animate-spin' : undefined} />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link href="/platform/provider-connections">Provider connections</Link>
+          </Button>
+          <Button variant="outline" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className={loading ? 'animate-spin' : undefined} />
+            Refresh
+          </Button>
+        </div>
       }
     >
       <PageSection
@@ -285,6 +329,46 @@ export default function VoiceCatalogAdminPage() {
             <PricingForm onSave={handleRateSave} saving={saving} />
           </div>
         )}
+      </PageSection>
+
+      <PageSection
+        title="Import from platform connection"
+        description="Pull voices directly from an active platform provider connection into the catalog. Existing entries are skipped."
+      >
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-48">
+            <Field label="Platform provider">
+              <Input
+                value={importProvider}
+                onChange={(e) => setImportProvider(e.target.value)}
+                placeholder="elevenlabs"
+              />
+            </Field>
+          </div>
+          <div className="w-48">
+            <Field label="Default tier">
+              <Select value={importTier} onValueChange={setImportTier}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {tiers.map((tier) => (
+                    <SelectItem key={tier.value} value={tier.value}>
+                      {tier.label} ×{tier.multiplier}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+          <Button
+            onClick={() => void handleImportFromProvider()}
+            disabled={importing || !importProvider.trim()}
+          >
+            {importing ? <Loader2 className="animate-spin" /> : <Download />}
+            Import voices
+          </Button>
+        </div>
       </PageSection>
 
       <PageSection

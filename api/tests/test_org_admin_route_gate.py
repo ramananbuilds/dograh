@@ -21,7 +21,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from api.routes import organization, service_keys, user
+from api.routes import organization, service_keys, user, workflow
 from api.services.auth.depends import (
     get_user,
     get_user_with_selected_organization,
@@ -124,3 +124,14 @@ def test_gate_allows_a_superuser(caller):
     """The operator is not a member of every client org and always passes."""
     caller.is_superuser = True
     assert _probe_client(caller).get("/probe").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "router,path",
+    [
+        (user.router, "/user/configurations/defaults"),
+        (workflow.router, "/workflow/templates"),
+    ],
+)
+def test_client_safe_routes_require_authenticated_user(router, path):
+    assert get_user in _dependencies(_route(router, path).dependant)

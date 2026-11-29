@@ -1737,7 +1737,9 @@ async def download_workflow_report(
 
 
 @router.get("/templates")
-async def get_workflow_templates() -> List[WorkflowTemplateResponse]:
+async def get_workflow_templates(
+    _user: UserModel = Depends(get_user),
+) -> List[WorkflowTemplateResponse]:
     """
     Get all available workflow templates.
 

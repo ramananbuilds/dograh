@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2, CircleAlert, Loader2, RefreshCw, ServerCog } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -124,10 +125,15 @@ export default function ProvisioningPage() {
       title="Provisioning"
       description="Self-serve signups land here. Provisioning gives an organization the platform's provider connectivity and marks it ready to run."
       actions={
-        <Button variant="outline" onClick={() => void load()} disabled={loading}>
-          <RefreshCw className={loading ? 'animate-spin' : undefined} />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link href="/platform/provider-connections">Provider connections</Link>
+          </Button>
+          <Button variant="outline" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className={loading ? 'animate-spin' : undefined} />
+            Refresh
+          </Button>
+        </div>
       }
     >
       {availableProviders.length > 0 && (
