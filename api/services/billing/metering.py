@@ -39,7 +39,10 @@ async def _resolve_price(run: Any) -> dict[str, Any]:
     quality tier so uncatalogued voices do not silently bill at zero when
     provider pricing is configured.
     """
-    from api.services.voice_catalog.pricing import DEFAULT_TIER, compute_price_per_minute
+    from api.services.voice_catalog.pricing import (
+        DEFAULT_TIER,
+        compute_price_per_minute,
+    )
 
     entry = None
     context = getattr(run, "initial_context", None) or {}

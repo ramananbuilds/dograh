@@ -12,6 +12,7 @@ import {
   PLATFORM_ADMIN_ROLES,
   REPORTING_ROLES,
   staffLandingUrl,
+  type StaffRole,
   staffRoleAtLeast,
 } from '@/lib/auth/roleValues';
 import { staffRoleOf } from '@/lib/auth/staff';
@@ -81,7 +82,7 @@ describe('capability sets', () => {
   });
 
   it('denies an unknown role everywhere', () => {
-    for (const role of [null, undefined, 'owner'] as const) {
+    for (const role of [null, undefined, 'owner' as StaffRole]) {
       expect(isPlatformAdmin(role)).toBe(false);
       expect(mayImpersonate(role)).toBe(false);
       expect(mayManageBilling(role)).toBe(false);

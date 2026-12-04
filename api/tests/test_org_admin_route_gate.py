@@ -196,17 +196,47 @@ def test_writer_gate_refuses_viewer_and_allows_member(caller, monkeypatch):
 @pytest.mark.parametrize(
     "router,path,method,expected_dep",
     [
-        (workflow_builder.router, "/workflow/builder/workflow/{workflow_id}/session", "POST", require_org_writer),
-        (workflow_builder.router, "/workflow/builder/{session_id}/turn", "POST", require_org_writer),
-        (workflow_builder.router, "/workflow/builder/{session_id}/runs/{run_id}/cancel", "POST", require_org_writer),
-        (workflow_builder.router, "/workflow/builder/{session_id}/save", "POST", require_org_writer),
+        (
+            workflow_builder.router,
+            "/workflow/builder/workflow/{workflow_id}/session",
+            "POST",
+            require_org_writer,
+        ),
+        (
+            workflow_builder.router,
+            "/workflow/builder/{session_id}/turn",
+            "POST",
+            require_org_writer,
+        ),
+        (
+            workflow_builder.router,
+            "/workflow/builder/{session_id}/runs/{run_id}/cancel",
+            "POST",
+            require_org_writer,
+        ),
+        (
+            workflow_builder.router,
+            "/workflow/builder/{session_id}/save",
+            "POST",
+            require_org_writer,
+        ),
         (folder.router, "/folder/", "POST", require_org_writer),
         (folder.router, "/folder/{folder_id}", "PUT", require_org_writer),
         (folder.router, "/folder/{folder_id}", "DELETE", require_org_writer),
         (billing_local.router, "/billing/top-ups", "POST", require_client_org_admin),
         (billing_local.router, "/billing/invoices", "POST", require_client_org_admin),
-        (superuser.router, "/superuser/impersonate", "POST", require_impersonation_staff),
-        (superuser.router, "/superuser/workflow-runs", "GET", require_impersonation_staff),
+        (
+            superuser.router,
+            "/superuser/impersonate",
+            "POST",
+            require_impersonation_staff,
+        ),
+        (
+            superuser.router,
+            "/superuser/workflow-runs",
+            "GET",
+            require_impersonation_staff,
+        ),
     ],
 )
 def test_secondary_routes_carry_their_role_gates(router, path, method, expected_dep):

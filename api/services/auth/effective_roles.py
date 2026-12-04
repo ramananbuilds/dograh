@@ -67,7 +67,9 @@ async def is_client_workspace(organization_id: int | None) -> bool:
     if not organization_id:
         return False
     try:
-        return (await db_client.get_organization_provisioning(organization_id)) is not None
+        return (
+            await db_client.get_organization_provisioning(organization_id)
+        ) is not None
     except Exception:
         logger.exception(
             f"Failed to resolve provisioning state for org {organization_id}"

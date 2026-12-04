@@ -207,9 +207,7 @@ async def grant_platform_staff(
     elif payload.email:
         target = await db_client.get_user_by_email(payload.email.strip().lower())
     else:
-        raise HTTPException(
-            status_code=400, detail="Provide either email or user_id."
-        )
+        raise HTTPException(status_code=400, detail="Provide either email or user_id.")
 
     if target is None:
         raise HTTPException(status_code=404, detail="User not found")

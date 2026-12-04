@@ -190,8 +190,7 @@ class OrganizationMemberClient(BaseDBClient):
             del_assoc = await session.execute(
                 delete(organization_users_association).where(
                     organization_users_association.c.user_id == user_id,
-                    organization_users_association.c.organization_id
-                    == organization_id,
+                    organization_users_association.c.organization_id == organization_id,
                 )
             )
             await session.execute(

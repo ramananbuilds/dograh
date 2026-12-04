@@ -35,7 +35,6 @@ from api.db.organization_provisioning_client import (
 )
 from api.services.configuration.defaults import DEFAULT_SERVICE_PROVIDERS
 from api.services.configuration.platform_connections import (
-    PlatformConnectionNotFound,
     available_platform_providers,
     materialize_or_reuse_org_connection,
 )

@@ -109,22 +109,16 @@ def test_signup_records_pending_provisioning_and_marks_client_org(monkeypatch):
         "get_or_create_organization_by_provider_id",
         AsyncMock(return_value=(created_org, True)),
     )
-    monkeypatch.setattr(
-        auth_routes.db_client, "add_user_to_organization", AsyncMock()
-    )
+    monkeypatch.setattr(auth_routes.db_client, "add_user_to_organization", AsyncMock())
     monkeypatch.setattr(
         auth_routes.db_client, "update_user_selected_organization", AsyncMock()
     )
-    monkeypatch.setattr(
-        auth_routes.db_client, "set_org_member_role", AsyncMock()
-    )
+    monkeypatch.setattr(auth_routes.db_client, "set_org_member_role", AsyncMock())
     record_pending = AsyncMock()
     monkeypatch.setattr(
         auth_routes.db_client, "record_provisioning_pending", record_pending
     )
-    monkeypatch.setattr(
-        auth_routes, "tenant_properties", AsyncMock(return_value={})
-    )
+    monkeypatch.setattr(auth_routes, "tenant_properties", AsyncMock(return_value={}))
     monkeypatch.setattr(auth_routes, "capture_event", lambda *a, **kw: None)
 
     client = TestClient(_make_test_app())
