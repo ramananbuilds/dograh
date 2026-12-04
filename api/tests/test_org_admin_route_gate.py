@@ -263,3 +263,28 @@ def test_operator_gate_refuses_owner_of_client_provisioned_org(caller, monkeypat
     app.dependency_overrides[get_user] = lambda: caller
     app.dependency_overrides[get_user_with_selected_organization] = lambda: caller
     assert TestClient(app).get("/client-admin-probe").status_code == 200
+
+
+def test_operator_gate_allows_backfilled_preexisting_org_owner(caller, monkeypatch):
+    from types import SimpleNamespace
+
+    from api.services.auth.effective_roles import is_client_workspace
+
+    monkeypatch.setattr(
+        "api.services.auth.depends.db_client.get_effective_org_role",
+        AsyncMock(return_value=OrgRole.OWNER),
+    )
+    monkeypatch.setattr(
+        "api.services.auth.depends.db_client.get_organization_provisioning",
+        AsyncMock(
+            return_value=SimpleNamespace(
+                status="provisioned",
+                provisioned_by=None,
+                detail="Backfilled: organization predates provisioning",
+            )
+        ),
+    )
+    assert _probe_client(caller).get("/probe").status_code == 200
+    import asyncio
+
+    assert asyncio.run(is_client_workspace(7)) is False

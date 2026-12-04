@@ -30,7 +30,7 @@ import { useAuth } from '@/lib/auth';
 import { type StaffRole, useStaffRole } from '@/lib/auth/staff';
 import { cn } from '@/lib/utils';
 
-interface PlatformNavItem {
+export interface PlatformNavItem {
   title: string;
   url: string;
   icon: typeof Shield;
@@ -38,7 +38,7 @@ interface PlatformNavItem {
   allowedRoles: readonly StaffRole[];
 }
 
-const PLATFORM_NAV_ITEMS: readonly PlatformNavItem[] = [
+export const PLATFORM_NAV_ITEMS: readonly PlatformNavItem[] = [
   {
     title: 'Superadmin',
     url: '/superadmin',

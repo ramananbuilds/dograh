@@ -30,6 +30,7 @@ import React from "react";
 
 import { BrandLogo } from "@/components/BrandLogo";
 import { SidebarTeamSwitcher } from "@/components/layout/SidebarTeamSwitcher";
+import { OperatorAdminLinks } from "@/components/platform/OperatorAdminLinks";
 import ThemeToggle from "@/components/ThemeSwitcher";
 import { Button } from "@/components/ui/button";
 import {
@@ -423,6 +424,7 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroup>
         ))}
+        <OperatorAdminLinks />
       </SidebarContent>
 
       <SidebarFooter

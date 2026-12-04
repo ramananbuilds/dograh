@@ -61,15 +61,24 @@ async def is_client_workspace(organization_id: int | None) -> bool:
 
     A workspace with an ``organization_provisioning`` row (pending,
     provisioned, or failed) belongs to a client organization rather than an
-    operator/legacy standalone workspace. Non-raising by design so auth
-    responses never 500 on a transient read error.
+    operator/legacy standalone workspace — EXCEPT pre-existing operator
+    workspaces backfilled by migration ``c7f4a2d18e93`` (``provisioned_by is
+    None`` and ``detail`` starting with ``"Backfilled:"``). Non-raising by
+    design so auth responses never 500 on a transient read error.
     """
     if not organization_id:
         return False
     try:
-        return (
-            await db_client.get_organization_provisioning(organization_id)
-        ) is not None
+        row = await db_client.get_organization_provisioning(organization_id)
+        if row is None:
+            return False
+        raw_detail = getattr(row, "detail", None)
+        detail = raw_detail.strip() if isinstance(raw_detail, str) else ""
+        if getattr(row, "provisioned_by", None) is None and detail.startswith(
+            "Backfilled:"
+        ):
+            return False
+        return True
     except Exception:
         logger.exception(
             f"Failed to resolve provisioning state for org {organization_id}"

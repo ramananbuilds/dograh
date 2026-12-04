@@ -8,6 +8,7 @@ from api.constants import AUTH_PROVIDER, DEPLOYMENT_MODE, DOGRAH_DEPLOYMENT_ID
 from api.db import db_client
 from api.db.models import UserModel
 from api.enums import PostHogEvent
+from api.services.auth.effective_roles import is_client_workspace
 from api.services.auth.roles import OrgRole
 from api.services.auth.stack_auth import stackauth
 from api.services.auth.staff_roles import (
@@ -463,12 +464,8 @@ def require_org_role(
                 ),
             )
 
-        if (
-            not allow_client_org
-            and await db_client.get_organization_provisioning(
-                user.selected_organization_id
-            )
-            is not None
+        if not allow_client_org and await is_client_workspace(
+            user.selected_organization_id
         ):
             raise HTTPException(
                 status_code=403,
