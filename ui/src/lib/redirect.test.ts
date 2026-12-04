@@ -92,6 +92,12 @@ describe('getRedirectUrl', () => {
     expect(getWorkflowCount).not.toHaveBeenCalled();
   });
 
+  it('sends a client-org owner to the client portal instead of /workflow', async () => {
+    authUser({ id: 14, is_superuser: false, role: 'owner', is_client_org: true });
+    await expect(getRedirectUrl('token')).resolves.toBe('/client');
+    expect(getWorkflowCount).not.toHaveBeenCalled();
+  });
+
   it('re-throws when the identity lookup fails', async () => {
     getAuthUser.mockRejectedValue(new Error('network down'));
     await expect(getRedirectUrl('token')).rejects.toThrow('network down');

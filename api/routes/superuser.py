@@ -5,14 +5,16 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
+from api.constants import AUTH_PROVIDER
 from api.db import db_client
 from api.db.models import UserModel
-from api.services.auth.depends import get_superuser
+from api.services.auth.depends import require_impersonation_staff
 from api.services.auth.stack_auth import (
     StackAuthSessionError,
     StackAuthUserSearchError,
     stackauth,
 )
+from api.utils.auth import create_jwt_token
 
 router = APIRouter(prefix="/superuser", tags=["superuser"])
 
@@ -64,17 +66,57 @@ class SuperuserWorkflowRunsListResponse(BaseModel):
 
 @router.post("/impersonate")
 async def impersonate(
-    request: ImpersonateRequest, user: UserModel = Depends(get_superuser)
+    request: ImpersonateRequest,
+    user: UserModel = Depends(require_impersonation_staff),
 ) -> ImpersonateResponse:
-    """Impersonate a user as a super-admin.
-    Internally, Stack Auth requires the **provider user ID** (a UUID-ish string)
-    to create an impersonation session.
-    """
+    """Impersonate a user as platform support/superadmin."""
 
     provider_user_id = (
         request.provider_user_id.strip() if request.provider_user_id else None
     ) or None
     email = request.email.strip().lower() if request.email else None
+
+    if AUTH_PROVIDER == "local":
+        db_user: UserModel | None = None
+        if provider_user_id is not None:
+            db_user = await db_client.get_user_by_provider_id(provider_user_id)
+        elif request.user_id is not None:
+            db_user = await db_client.get_user_by_id(request.user_id)
+        elif email:
+            db_user = await db_client.get_user_by_email(email)
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "One of 'provider_user_id', 'user_id', or 'email' must be provided."
+                ),
+            )
+
+        if db_user is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Target user not found.",
+            )
+
+        from api.services.auth.staff_roles import StaffRole
+
+        caller_staff_role = await db_client.get_staff_role(user.id)
+        if caller_staff_role is None and user.is_superuser:
+            caller_staff_role = StaffRole.SUPERADMIN
+        target_staff_role = await db_client.get_staff_role(db_user.id)
+        if target_staff_role is None and db_user.is_superuser:
+            target_staff_role = StaffRole.SUPERADMIN
+        if (
+            target_staff_role == StaffRole.SUPERADMIN
+            and caller_staff_role != StaffRole.SUPERADMIN
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Support staff cannot impersonate a superadmin.",
+            )
+
+        token = create_jwt_token(db_user.id, db_user.email or "")
+        return ImpersonateResponse(refresh_token=token, access_token=token)
 
     # ------------------------------------------------------------------
     # Fallback: resolve provider_user_id from internal ``user_id`` or email.
@@ -162,7 +204,7 @@ async def get_workflow_runs(
     sort_order: Optional[str] = Query(
         "desc", description="Sort order ('asc' or 'desc')"
     ),
-    user: UserModel = Depends(get_superuser),
+    user: UserModel = Depends(require_impersonation_staff),
 ) -> SuperuserWorkflowRunsListResponse:
     """
     Get paginated list of all workflow runs with organization information.

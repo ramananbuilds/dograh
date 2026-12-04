@@ -301,14 +301,14 @@ async def test_stream_preserves_mps_error_code_status_and_trace(
     monkeypatch, captured_traces
 ):
     from api.routes.workflow_builder import router
-    from api.services.auth.depends import get_user
+    from api.services.auth.depends import get_user, require_org_writer
     from api.services.workflow import builder
 
     app = FastAPI()
     app.include_router(router)
-    app.dependency_overrides[get_user] = lambda: SimpleNamespace(
-        id=3, selected_organization_id=27
-    )
+    stub_user = SimpleNamespace(id=3, selected_organization_id=27)
+    app.dependency_overrides[get_user] = lambda: stub_user
+    app.dependency_overrides[require_org_writer] = lambda: stub_user
     failure = classify_exception(
         ConnectError("private upstream details"),
         source=ErrorSource.LLM,
@@ -353,12 +353,13 @@ async def test_stream_preserves_mps_error_code_status_and_trace(
 @pytest.mark.asyncio
 async def test_streaming_route_relays_real_mcp_under_request_identity():
     from api.routes.workflow_builder import router
-    from api.services.auth.depends import get_user
+    from api.services.auth.depends import get_user, require_org_writer
 
     app = FastAPI()
     app.include_router(router)
     user = SimpleNamespace(id=3, selected_organization_id=27)
     app.dependency_overrides[get_user] = lambda: user
+    app.dependency_overrides[require_org_writer] = lambda: user
     session_id = uuid4()
     initial = {
         "id": str(session_id),
@@ -417,7 +418,7 @@ async def test_in_app_editor_loads_saved_source_and_attaches_an_org_tool_without
 
     from api.mcp_server.ts_bridge import parse_code
     from api.routes.workflow_builder import router
-    from api.services.auth.depends import get_user
+    from api.services.auth.depends import get_user, require_org_writer
     from api.services.workflow.builder_runtime import service as runtime
     from api.services.workflow.builder_runtime.agent import builder_instructions
     from api.tests.test_workflow_builder_runtime import ScriptedModel, tool_call
@@ -517,9 +518,9 @@ async def test_in_app_editor_loads_saved_source_and_attaches_an_org_tool_without
     monkeypatch.setattr(runtime, "BuilderChatModel", lambda **kwargs: model)
     app = FastAPI()
     app.include_router(router)
-    app.dependency_overrides[get_user] = lambda: SimpleNamespace(
-        id=3, selected_organization_id=27
-    )
+    stub_user = SimpleNamespace(id=3, selected_organization_id=27)
+    app.dependency_overrides[get_user] = lambda: stub_user
+    app.dependency_overrides[require_org_writer] = lambda: stub_user
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
@@ -585,7 +586,7 @@ async def test_local_builder_routes_inference_and_builds_a_real_preview(
     from api.routes.workflow_builder import router
     from api.schemas.ai_model_configuration import EffectiveAIModelConfiguration
     from api.services import mps_service_key_client as mps_client_module
-    from api.services.auth.depends import get_user
+    from api.services.auth.depends import get_user, require_org_writer
     from api.services.configuration import model_connections
     from api.services.configuration.registry import DograhLLMService
     from api.services.workflow.builder_runtime import service as runtime
@@ -694,6 +695,7 @@ async def test_local_builder_routes_inference_and_builds_a_real_preview(
     app.include_router(router)
     user = SimpleNamespace(id=3, selected_organization_id=27)
     app.dependency_overrides[get_user] = lambda: user
+    app.dependency_overrides[require_org_writer] = lambda: user
     # Keep the test browser's ASGI transport separate from outbound model calls.
     browser = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
     actual_client = httpx.AsyncClient
@@ -807,7 +809,7 @@ async def test_builder_refuses_a_turn_before_storing_it_without_a_dograh_key(
     monkeypatch,
 ):
     from api.routes.workflow_builder import router
-    from api.services.auth.depends import get_user
+    from api.services.auth.depends import get_user, require_org_writer
     from api.services.workflow.builder_runtime import execution
     from api.services.workflow.builder_runtime import model as adapter
 
@@ -822,9 +824,9 @@ async def test_builder_refuses_a_turn_before_storing_it_without_a_dograh_key(
     monkeypatch.setattr(execution.db_client, "admit_builder_run", admitted)
     app = FastAPI()
     app.include_router(router)
-    app.dependency_overrides[get_user] = lambda: SimpleNamespace(
-        id=3, selected_organization_id=27
-    )
+    stub_user = SimpleNamespace(id=3, selected_organization_id=27)
+    app.dependency_overrides[get_user] = lambda: stub_user
+    app.dependency_overrides[require_org_writer] = lambda: stub_user
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as browser:

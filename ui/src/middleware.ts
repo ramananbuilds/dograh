@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 
 import { getServerBackendUrl } from '@/lib/apiClient';
 import { OSS_TOKEN_COOKIE, OSS_USER_COOKIE } from '@/lib/auth/cookies';
+import { isStaffRole, staffLandingUrl } from '@/lib/auth/roleValues';
 
 // Paths that don't require authentication in OSS mode.
 // `/embed` serves the public website widget (e.g. /embed/dograh-widget.js),
@@ -66,7 +67,8 @@ const STAFF_ROUTE_PREFIXES = ['/platform'];
 // two agree on where a non-operator belongs.
 const NON_ADMIN_REDIRECT = '/client/dashboard';
 
-function nonStaffRedirect(role: string | null): string {
+function nonStaffRedirect(role: string | null, isClientOrg = false): string {
+  if (isClientOrg) return NON_ADMIN_REDIRECT;
   return isAdminRole(role) ? '/workflow' : NON_ADMIN_REDIRECT;
 }
 
@@ -132,37 +134,55 @@ export async function middleware(request: NextRequest) {
   // role (a session predating roles, or a provider that does not supply one) is
   // left alone: the API re-checks and 403s, and bouncing those users on a
   // guess would be a self-inflicted lockout.
-  const role = readRole(request);
-  const staffRole = readStaffRole(request);
+  const { role, staffRole, isClientOrg } = readCookieClaims(request);
 
   // Superadmin gate: only platform `superadmin` (and `support` on
-  // `/superadmin/runs`) may enter. Regular org admins/owners are redirected
-  // back to `/workflow`, and clients to `/client/dashboard`.
+  // `/superadmin/runs`) may enter. Other staff go to their own landing page;
+  // regular org admins/owners go to `/workflow`, clients to `/client/dashboard`.
   if (isSuperadminPath(pathname) && staffRole !== null) {
     const allowedOnRuns =
       (pathname === '/superadmin/runs' || pathname.startsWith('/superadmin/runs/')) &&
       staffRole === 'support';
     if (staffRole !== 'superadmin' && !allowedOnRuns) {
-      return NextResponse.redirect(new URL(nonStaffRedirect(role), request.url));
+      const target = isStaffRole(staffRole)
+        ? staffLandingUrl(staffRole)
+        : nonStaffRedirect(role, isClientOrg);
+      return NextResponse.redirect(new URL(target, request.url));
     }
   }
 
   // Operator-shell gate: platform superadmins always pass (matching the
-  // backend's `is_superuser` bypass in `require_org_role`, SEC-2).
+  // backend's `is_superuser` bypass in `require_org_role`, SEC-2). Non-staff
+  // users inside client-portal workspaces (even org `owner`/`admin`) and
+  // `member`/`viewer` roles are redirected to `/client/dashboard`.
   if (
     isAdminPath(pathname) &&
     staffRole !== 'superadmin' &&
-    role !== null &&
-    !isAdminRole(role)
+    (isClientOrg || (role !== null && !isAdminRole(role)))
   ) {
     return NextResponse.redirect(new URL(NON_ADMIN_REDIRECT, request.url));
   }
 
-  // Staff gate. A known non-staff user is redirected; an *unknown* staff role
-  // (a session cookie written before the staff axis existed) is left alone for
-  // the same reason the role gate fails open — the API re-checks and 403s.
-  if (isStaffPath(pathname) && staffRole === '') {
-    return NextResponse.redirect(new URL(nonStaffRedirect(role), request.url));
+  // Staff gate (SEC-3). A known non-staff user is redirected; an *unknown*
+  // staff role (cookie written before the staff axis existed) is left alone
+  // so the API decides. Known staff roles are restricted to their surface:
+  // `billing` may only enter `/platform/billing`, `superadmin` enters all.
+  if (isStaffPath(pathname) && staffRole !== null) {
+    if (staffRole === '') {
+      return NextResponse.redirect(
+        new URL(nonStaffRedirect(role, isClientOrg), request.url),
+      );
+    }
+    const isBillingPath =
+      pathname === '/platform/billing' ||
+      pathname.startsWith('/platform/billing/');
+    const allowedBilling = staffRole === 'billing' && isBillingPath;
+    if (staffRole !== 'superadmin' && !allowedBilling) {
+      const target = isStaffRole(staffRole)
+        ? staffLandingUrl(staffRole)
+        : nonStaffRedirect(role, isClientOrg);
+      return NextResponse.redirect(new URL(target, request.url));
+    }
   }
 
   return NextResponse.next();
@@ -195,46 +215,40 @@ function isStaffPath(pathname: string): boolean {
 }
 
 /**
- * The `staff_role` from the session cookie.
+ * Role claims from the session cookie.
  *
- * `null` means the cookie carries no such field (a session that predates the
- * staff axis, or a provider that does not supply one) — the caller must not
- * read that as "not staff". `''` is the explicit "known not to be staff".
+ * `staffRole === null` means the cookie carries no `staff_role` field (a
+ * session predating the staff axis) — never read that as "not staff".
+ * `staffRole === ''` is the explicit "known not to be staff".
  */
-function readStaffRole(request: NextRequest): string | null | undefined {
+function readCookieClaims(request: NextRequest): {
+  role: string | null;
+  staffRole: string | null;
+  isClientOrg: boolean;
+} {
   const raw = request.cookies.get(OSS_USER_COOKIE)?.value;
-  if (!raw) return null;
+  if (!raw) {
+    return { role: null, staffRole: null, isClientOrg: false };
+  }
 
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object' && 'staff_role' in parsed) {
-      const staffRole = (parsed as { staff_role?: unknown }).staff_role;
-      return typeof staffRole === 'string' ? staffRole : '';
+    if (parsed && typeof parsed === 'object') {
+      const obj = parsed as Record<string, unknown>;
+      const role = typeof obj.role === 'string' ? obj.role : null;
+      let staffRole: string | null = null;
+      if ('staff_role' in obj) {
+        staffRole = typeof obj.staff_role === 'string' ? obj.staff_role : '';
+      }
+      const isClientOrg = obj.is_client_org === true;
+      return { role, staffRole, isClientOrg };
     }
   } catch {
     // A corrupt user cookie is not a reason to 500 the request; the token check
-    // above already passed, so treat it as "unknown".
+    // above already passed, so treat claims as unknown.
   }
 
-  return null;
-}
-
-function readRole(request: NextRequest): string | null {
-  const raw = request.cookies.get(OSS_USER_COOKIE)?.value;
-  if (!raw) return null;
-
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object' && 'role' in parsed) {
-      const role = (parsed as { role?: unknown }).role;
-      return typeof role === 'string' ? role : null;
-    }
-  } catch {
-    // A corrupt user cookie is not a reason to 500 the request; the token check
-    // above already passed, so treat it as "role unknown".
-  }
-
-  return null;
+  return { role: null, staffRole: null, isClientOrg: false };
 }
 
 // Configure which routes the middleware runs on

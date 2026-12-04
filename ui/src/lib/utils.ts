@@ -69,12 +69,12 @@ export async function getRedirectUrl(token: string, permissions: { id: string }[
       return "/superadmin";
     }
 
-    // 3. Client users. A member or viewer of their own organization is a
-    //    client, not an operator — they belong in the client portal, not in
-    //    /workflow (which is the operator's agent list). This is the local-auth
-    //    half of the split that previously only ran on the Stack path.
+    // 3. Client workspaces and client roles. A member or viewer — or ANY
+    //    non-staff user inside a client-portal workspace (even the client's own
+    //    org owner) — belongs in `/client`, never in `/workflow`.
+    const isClientOrg = Boolean((data as { is_client_org?: unknown }).is_client_org);
     const orgRole = isOrgRole(data.role) ? data.role : null;
-    if (orgRole && !isAdminRole(orgRole)) {
+    if (isClientOrg || (orgRole && !isAdminRole(orgRole))) {
       return "/client";
     }
 

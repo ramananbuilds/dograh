@@ -7,9 +7,12 @@ from api.db.models import UserModel
 from api.enums import PostHogEvent
 from api.schemas.auth import AuthResponse, LoginRequest, SignupRequest, UserResponse
 from api.services.auth.depends import get_user, require_local_auth
-from api.services.auth.effective_roles import effective_org_role, effective_staff_role
+from api.services.auth.effective_roles import (
+    effective_org_role,
+    effective_staff_role,
+    is_client_workspace,
+)
 from api.services.auth.roles import OrgRole
-from api.services.organization_bootstrap import ensure_organization_bootstrapped
 from api.services.posthog_client import capture_event
 from api.services.posthog_tenant import tenant_properties
 from api.utils.auth import create_jwt_token, hash_password, verify_password
@@ -64,15 +67,11 @@ async def signup(request: SignupRequest):
             f"org {organization.id}"
         )
 
-    # Create default service configuration. This never raises, so signup still
-    # succeeds if MPS is down; `_handle_oss_auth` re-enters bootstrap on the
-    # user's subsequent authenticated requests, so a failure here is recovered
-    # rather than permanent. Doing it here anyway means the common case has a
-    # model configuration and SIP connectivity by the time the UI first loads.
-    await ensure_organization_bootstrapped(
-        organization.id,
-        created_by=user.provider_id,
-    )
+    # A self-serve signup starts in pending provisioning state so the
+    # workspace stays inert (no provider keys, no billable calls) until a
+    # platform operator provisions it. Non-fatal only if the DB write itself
+    # fails — though in normal operation it guarantees is_client_org=True.
+    await db_client.record_provisioning_pending(organization.id)
 
     # Create JWT token
     token = create_jwt_token(user.id, request.email)
@@ -97,6 +96,7 @@ async def signup(request: SignupRequest):
             role=OrgRole.OWNER.value,
             # A fresh signup is a client, never staff.
             staff_role=None,
+            is_client_org=True,
         ),
     )
 
@@ -137,6 +137,7 @@ async def login(request: LoginRequest):
             provider_id=user.provider_id,
             role=await _effective_role(user),
             staff_role=await _effective_staff_role(user),
+            is_client_org=await is_client_workspace(user.selected_organization_id),
         ),
     )
 
@@ -150,6 +151,7 @@ async def get_current_user(user: UserModel = Depends(get_user)):
         provider_id=user.provider_id,
         role=await _effective_role(user),
         staff_role=await _effective_staff_role(user),
+        is_client_org=await is_client_workspace(user.selected_organization_id),
     )
 
 

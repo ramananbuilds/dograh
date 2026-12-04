@@ -54,3 +54,22 @@ async def effective_staff_role(user: UserModel) -> str | None:
         logger.exception(f"Failed to resolve staff role for user {user.id}")
         return None
     return role.value if role else None
+
+
+async def is_client_workspace(organization_id: int | None) -> bool:
+    """Whether ``organization_id`` is a client-portal workspace.
+
+    A workspace with an ``organization_provisioning`` row (pending,
+    provisioned, or failed) belongs to a client organization rather than an
+    operator/legacy standalone workspace. Non-raising by design so auth
+    responses never 500 on a transient read error.
+    """
+    if not organization_id:
+        return False
+    try:
+        return (await db_client.get_organization_provisioning(organization_id)) is not None
+    except Exception:
+        logger.exception(
+            f"Failed to resolve provisioning state for org {organization_id}"
+        )
+        return False

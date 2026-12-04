@@ -23,6 +23,10 @@ export interface LocalUser extends BaseUser {
   // inside one organization, `staff_role` is which parts of the platform they
   // may touch. See lib/auth/staff.ts.
   staff_role?: string;
+  // True when the user's selected organization is a client-portal workspace
+  // (has an organization_provisioning record). Keeps client org owners inside
+  // `/client/*` rather than routing them into the operator shell.
+  is_client_org?: boolean;
 }
 
 // Union type for all user types

@@ -12,11 +12,13 @@ from api.services.auth.roles import OrgRole
 from api.services.auth.stack_auth import stackauth
 from api.services.auth.staff_roles import (
     BILLING_ROLES,
+    IMPERSONATION_ROLES,
     PLATFORM_ADMIN_ROLES,
     StaffRole,
 )
 from api.services.mps_billing import ensure_signup_grant
 from api.services.organization_bootstrap import ensure_organization_bootstrapped
+from api.services.organization_provisioning import is_organization_provisioned
 from api.services.posthog_client import capture_event, set_person_properties
 from api.services.posthog_tenant import identify_account, tenant_groups
 from api.utils.auth import decode_jwt_token
@@ -149,20 +151,18 @@ async def get_user(
             detail=f"Failed to map user to organization: {exc}",
         )
 
-    # Deliberately outside the org-mapping branch above: provisioning is keyed
-    # on whether the organization is actually configured, not on whether this
-    # request happened to create it or switch the user into it. That is what
-    # lets a failed attempt be retried instead of stranding the organization
-    # with no model configuration forever. It is safe to call every request —
-    # it self-limits to one indexed read once the organization is provisioned.
-    await ensure_organization_bootstrapped(
-        organization.id,
-        created_by=str(stack_user["id"]),
-    )
+    # Unprovisioned self-serve client orgs stay inert until a platform
+    # operator provisions them (avoid handing out MPS/SIP connectivity before
+    # approval).
+    if await is_organization_provisioned(organization.id):
+        await ensure_organization_bootstrapped(
+            organization.id,
+            created_by=str(stack_user["id"]),
+        )
 
-    # Preserve the hosted signup trial without requiring email verification.
-    # Retry on later authenticated requests if MPS was unavailable at signup.
-    await ensure_signup_grant(organization.id, created_by=str(stack_user["id"]))
+        # Preserve the hosted signup trial without requiring email verification.
+        # Retry on later authenticated requests if MPS was unavailable at signup.
+        await ensure_signup_grant(organization.id, created_by=str(stack_user["id"]))
 
     return user_model
 
@@ -350,8 +350,12 @@ async def _handle_oss_auth(authorization: str | None) -> UserModel:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
 
     # Deliberately outside the try above: a provisioning failure must not be
-    # reported to the user as an expired token.
-    if user.selected_organization_id:
+    # reported to the user as an expired token. Self-serve client orgs marked
+    # pending/failed stay unbootstrapped until a platform operator provisions
+    # them.
+    if user.selected_organization_id and await is_organization_provisioned(
+        user.selected_organization_id
+    ):
         await ensure_organization_bootstrapped(
             user.selected_organization_id,
             created_by=user.provider_id,
@@ -411,6 +415,7 @@ async def get_superuser(
 
 def require_org_role(
     *allowed: OrgRole,
+    allow_client_org: bool = True,
 ) -> Callable[..., Awaitable[UserModel]]:
     """Dependency factory: allow only these roles in the selected organization.
 
@@ -425,6 +430,11 @@ def require_org_role(
     * **Legacy members resolve to ``admin``** (see
       ``OrganizationMemberClient.get_effective_org_role``), so introducing roles
       does not silently demote anyone who already had access.
+
+    When ``allow_client_org`` is ``False``, client-portal workspaces (orgs with
+    an ``organization_provisioning`` row) are rejected even for their own
+    ``owner`` / ``admin`` — operator infrastructure belongs to platform/operator
+    workspaces and superusers, never client workspaces.
 
     Raises 403 — the caller is authenticated but not permitted. Use 404-style
     hiding only where the resource's existence is itself sensitive.
@@ -453,14 +463,34 @@ def require_org_role(
                 ),
             )
 
+        if (
+            not allow_client_org
+            and await db_client.get_organization_provisioning(
+                user.selected_organization_id
+            )
+            is not None
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Access denied. Operator privileges required for this workspace.",
+            )
+
         return user
 
     return _require_org_role
 
 
 # Convenience alias for the common "operators only" gate. Not a minimum: owner
-# and admin are the two roles allowed to configure the platform.
-require_org_admin = require_org_role(OrgRole.OWNER, OrgRole.ADMIN)
+# and admin are the two roles allowed to configure the platform. Client-portal
+# workspaces (those with an organization_provisioning row) are rejected so a
+# client org owner cannot reach operator credentials, telephony, or keys.
+require_org_admin = require_org_role(
+    OrgRole.OWNER, OrgRole.ADMIN, allow_client_org=False
+)
+
+# Client-org administration gate (team invites, client billing actions): allows
+# owner/admin inside a client-portal workspace without opening operator infra.
+require_client_org_admin = require_org_role(OrgRole.OWNER, OrgRole.ADMIN)
 
 # Write gate for organization workflows and campaigns: blocks read-only viewers.
 require_org_writer = require_org_role(OrgRole.OWNER, OrgRole.ADMIN, OrgRole.MEMBER)
@@ -512,6 +542,9 @@ require_platform_admin = require_staff_role(*PLATFORM_ADMIN_ROLES)
 
 # Money gate: wallets, top-ups, invoices, ERPNext sync retries.
 require_billing_staff = require_staff_role(*BILLING_ROLES)
+
+# Support + superadmin gate: cross-org workflow runs and user impersonation.
+require_impersonation_staff = require_staff_role(*IMPERSONATION_ROLES)
 
 
 async def get_user_ws(

@@ -22,6 +22,7 @@ from api.db.models import TopUpRequestModel, UserModel
 from api.services.auth.depends import (
     get_user_with_selected_organization,
     require_billing_staff,
+    require_client_org_admin,
 )
 from api.services.billing import invoices as invoice_service
 from api.services.billing import topups as topup_service
@@ -122,7 +123,7 @@ async def get_ledger(
 @router.post("/top-ups", status_code=201)
 async def create_top_up(
     payload: TopUpCreate,
-    user: UserModel = Depends(get_user_with_selected_organization),
+    user: UserModel = Depends(require_client_org_admin),
 ) -> dict[str, Any]:
     try:
         row = await topup_service.create_top_up_request(
@@ -163,7 +164,7 @@ async def list_invoices(
 @router.post("/invoices", status_code=201)
 async def create_invoice(
     payload: InvoiceCreate,
-    user: UserModel = Depends(get_user_with_selected_organization),
+    user: UserModel = Depends(require_client_org_admin),
 ) -> dict[str, Any]:
     if payload.period_end <= payload.period_start:
         raise HTTPException(

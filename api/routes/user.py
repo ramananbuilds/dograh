@@ -21,7 +21,11 @@ from api.schemas.workflow_configurations import (
     get_default_workflow_configurations,
 )
 from api.services.auth.depends import get_user, require_org_admin
-from api.services.auth.effective_roles import effective_org_role, effective_staff_role
+from api.services.auth.effective_roles import (
+    effective_org_role,
+    effective_staff_role,
+    is_client_workspace,
+)
 from api.services.configuration.ai_model_configuration import (
     get_resolved_ai_model_configuration,
 )
@@ -65,6 +69,7 @@ class AuthUserResponse(TypedDict):
     # workflow-count behaviour.
     role: str | None
     staff_role: str | None
+    is_client_org: bool
 
 
 class DefaultConfigurationsResponse(BaseModel):
@@ -138,6 +143,7 @@ async def get_auth_user(
         "is_superuser": user.is_superuser,
         "role": await effective_org_role(user),
         "staff_role": await effective_staff_role(user),
+        "is_client_org": await is_client_workspace(user.selected_organization_id),
     }
 
 

@@ -253,7 +253,7 @@ describe('middleware staff gate', () => {
   });
 
   it.each(['support', 'billing', 'analyst'])(
-    'lets a %s through to /platform (the API decides what they can do)',
+    'redirects a %s away from /platform/provisioning to their own surface',
     async (staffRole) => {
       const response = await middleware(
         makeRequest('/platform/provisioning', {
@@ -263,9 +263,37 @@ describe('middleware staff gate', () => {
         }),
       );
 
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(307);
     },
   );
+
+  it('lets billing staff through to /platform/billing', async () => {
+    const response = await middleware(
+      makeRequest('/platform/billing', {
+        id: '1',
+        role: 'member',
+        staff_role: 'billing',
+      }),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it('redirects a client-org owner away from /workflow to /client/dashboard', async () => {
+    const response = await middleware(
+      makeRequest('/workflow', {
+        id: '1',
+        role: 'owner',
+        staff_role: null,
+        is_client_org: true,
+      }),
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(
+      'https://app.example.com/client/dashboard',
+    );
+  });
 
   it('leaves a session with no staff_role field alone', async () => {
     // A cookie written before the staff axis existed must not lock an operator

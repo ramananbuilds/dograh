@@ -36,6 +36,10 @@ class UserResponse(BaseModel):
     # inside one organization, `staff_role` is which parts of the platform they
     # may touch. The UI routes staff to the admin surface on this value.
     staff_role: str | None = None
+    # True when the selected organization is a client-portal workspace (has an
+    # organization_provisioning record). Keeps client org owners/admins inside
+    # the /client portal rather than the operator shell.
+    is_client_org: bool = False
 
 
 class AuthResponse(BaseModel):

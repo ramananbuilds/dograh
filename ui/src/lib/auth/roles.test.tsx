@@ -2,7 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { isOrgRole, RequireRole, roleAtLeast, useRole } from './roles';
+import { isOrgRole, RequireRole, roleAtLeast, ShowForRole, useRole } from './roles';
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -148,5 +148,34 @@ describe('RequireRole', () => {
 
     expect(screen.queryByText('admin only')).toBeNull();
     expect(screen.getByText('nope')).toBeTruthy();
+  });
+
+  it('does not redirect when redirectTo is null', () => {
+    authState.user = { id: '1', provider: 'local', role: 'viewer' };
+
+    render(
+      <RequireRole allow={['owner', 'admin', 'member']} redirectTo={null} fallback={<div>read only</div>}>
+        <div>writer only</div>
+      </RequireRole>,
+    );
+
+    expect(screen.queryByText('writer only')).toBeNull();
+    expect(screen.getByText('read only')).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('ShowForRole', () => {
+  it('hides restricted action buttons from viewers without redirecting', () => {
+    authState.user = { id: '1', provider: 'local', role: 'viewer' };
+
+    render(
+      <ShowForRole allow={['owner', 'admin', 'member']}>
+        <button type="button">New agent</button>
+      </ShowForRole>,
+    );
+
+    expect(screen.queryByText('New agent')).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
   });
 });

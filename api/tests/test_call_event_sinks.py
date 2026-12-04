@@ -257,6 +257,11 @@ async def preferences_client(monkeypatch):
     monkeypatch.setattr(
         configuration.db_client, "get_effective_org_role", effective_role
     )
+    monkeypatch.setattr(
+        configuration.db_client,
+        "get_organization_provisioning",
+        AsyncMock(return_value=None),
+    )
     monkeypatch.setattr(BigQueryConfig, "credentials", lambda self: None)
     app = FastAPI()
     app.include_router(routes.router)

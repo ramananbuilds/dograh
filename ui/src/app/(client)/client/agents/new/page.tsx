@@ -18,6 +18,7 @@ export default function NewClientAgentPage() {
     <PageShell className="flex min-h-[calc(100vh-80px)] max-w-[1500px] flex-col py-6 md:px-8">
       <RequireRole
         allow={['owner', 'admin', 'member']}
+        redirectTo={null}
         fallback={
           <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
             <p className="text-sm text-muted-foreground">

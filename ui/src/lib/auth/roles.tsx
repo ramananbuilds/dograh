@@ -62,8 +62,11 @@ interface RequireRoleProps {
   children: ReactNode;
   /** Rendered instead of the children when the role is known and not allowed. */
   fallback?: ReactNode;
-  /** Where to send a user whose role is known and not allowed. */
-  redirectTo?: string;
+  /**
+   * Where to send a user whose role is known and not allowed.
+   * Pass `null` to hide/fallback in place without redirecting.
+   */
+  redirectTo?: string | null;
 }
 
 /**
@@ -93,7 +96,12 @@ export function RequireRole({
   const allowKey = allow.join(',');
 
   useEffect(() => {
-    if (!loading && role && !allowKey.split(',').includes(role)) {
+    if (
+      redirectTo &&
+      !loading &&
+      role &&
+      !allowKey.split(',').includes(role)
+    ) {
       router.replace(redirectTo);
     }
   }, [loading, role, allowKey, redirectTo, router]);
@@ -102,4 +110,20 @@ export function RequireRole({
   if (role && !allow.includes(role)) return fallback;
 
   return children;
+}
+
+/**
+ * Presentation-only role wrapper for buttons and sections on shared pages:
+ * hides children (or renders `fallback`) without redirecting the user away.
+ */
+export function ShowForRole({
+  allow,
+  children,
+  fallback = null,
+}: Omit<RequireRoleProps, 'redirectTo'>) {
+  return (
+    <RequireRole allow={allow} fallback={fallback} redirectTo={null}>
+      {children}
+    </RequireRole>
+  );
 }

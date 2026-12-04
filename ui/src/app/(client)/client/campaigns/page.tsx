@@ -6,7 +6,7 @@ import { PageLayout } from '@/components/layout/PageLayout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { RequireRole } from '@/lib/auth/roles';
+import { ShowForRole } from '@/lib/auth/roles';
 import { getServerAccessToken } from '@/lib/auth/server';
 
 export const dynamic = 'force-dynamic';
@@ -47,11 +47,11 @@ export default async function ClientCampaignsPage() {
       title="Campaigns"
       description="Call a list of people with one of your agents."
       actions={
-        <RequireRole allow={['owner', 'admin', 'member']}>
+        <ShowForRole allow={['owner', 'admin', 'member']}>
           <Button asChild>
             <Link href="/client/campaigns/new">New campaign</Link>
           </Button>
-        </RequireRole>
+        </ShowForRole>
       }
     >
       {rows.length === 0 ? (

@@ -21,10 +21,22 @@ import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from api.routes import campaign, organization, service_keys, user, workflow
+from api.routes import (
+    billing_local,
+    campaign,
+    folder,
+    organization,
+    service_keys,
+    superuser,
+    user,
+    workflow,
+    workflow_builder,
+)
 from api.services.auth.depends import (
     get_user,
     get_user_with_selected_organization,
+    require_client_org_admin,
+    require_impersonation_staff,
     require_org_admin,
     require_org_writer,
 )
@@ -57,11 +69,13 @@ OPERATOR_ONLY = [
 ]
 
 
-def _route(router, path):
+def _route(router, path, method: str | None = None):
     for candidate in router.routes:
-        if getattr(candidate, "path", None) == path:
+        if getattr(candidate, "path", None) != path:
+            continue
+        if method is None or method in getattr(candidate, "methods", set()):
             return candidate
-    raise AssertionError(f"{path} is not a route on this router")
+    raise AssertionError(f"{method or ''} {path} is not a route on this router".strip())
 
 
 def _dependencies(dependant):
@@ -88,6 +102,10 @@ def caller(monkeypatch):
     monkeypatch.setattr(
         "api.services.auth.depends.db_client.get_effective_org_role",
         AsyncMock(return_value=OrgRole.MEMBER),
+    )
+    monkeypatch.setattr(
+        "api.services.auth.depends.db_client.get_organization_provisioning",
+        AsyncMock(return_value=None),
     )
     user_model = MagicMock()
     user_model.id = 1
@@ -173,3 +191,45 @@ def test_writer_gate_refuses_viewer_and_allows_member(caller, monkeypatch):
         AsyncMock(return_value=OrgRole.MEMBER),
     )
     assert client.post("/write").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "router,path,method,expected_dep",
+    [
+        (workflow_builder.router, "/workflow/builder/workflow/{workflow_id}/session", "POST", require_org_writer),
+        (workflow_builder.router, "/workflow/builder/{session_id}/turn", "POST", require_org_writer),
+        (workflow_builder.router, "/workflow/builder/{session_id}/runs/{run_id}/cancel", "POST", require_org_writer),
+        (workflow_builder.router, "/workflow/builder/{session_id}/save", "POST", require_org_writer),
+        (folder.router, "/folder/", "POST", require_org_writer),
+        (folder.router, "/folder/{folder_id}", "PUT", require_org_writer),
+        (folder.router, "/folder/{folder_id}", "DELETE", require_org_writer),
+        (billing_local.router, "/billing/top-ups", "POST", require_client_org_admin),
+        (billing_local.router, "/billing/invoices", "POST", require_client_org_admin),
+        (superuser.router, "/superuser/impersonate", "POST", require_impersonation_staff),
+        (superuser.router, "/superuser/workflow-runs", "GET", require_impersonation_staff),
+    ],
+)
+def test_secondary_routes_carry_their_role_gates(router, path, method, expected_dep):
+    assert expected_dep in _dependencies(_route(router, path, method).dependant)
+
+
+def test_operator_gate_refuses_owner_of_client_provisioned_org(caller, monkeypatch):
+    monkeypatch.setattr(
+        "api.services.auth.depends.db_client.get_effective_org_role",
+        AsyncMock(return_value=OrgRole.OWNER),
+    )
+    monkeypatch.setattr(
+        "api.services.auth.depends.db_client.get_organization_provisioning",
+        AsyncMock(return_value=MagicMock(status="pending")),
+    )
+    assert _probe_client(caller).get("/probe").status_code == 403
+
+    app = FastAPI()
+
+    @app.get("/client-admin-probe")
+    async def client_admin_probe(_user=Depends(require_client_org_admin)):
+        return {"ok": True}
+
+    app.dependency_overrides[get_user] = lambda: caller
+    app.dependency_overrides[get_user_with_selected_organization] = lambda: caller
+    assert TestClient(app).get("/client-admin-probe").status_code == 200
