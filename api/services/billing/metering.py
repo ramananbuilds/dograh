@@ -34,10 +34,13 @@ async def _resolve_price(run: Any) -> dict[str, Any]:
 
     Checks ``initial_context["voice_catalog_entry_uuid"]`` first (stamped by
     catalog-driven callers). When absent, falls back to the run's pinned TTS
-    provider + voice in ``model_configuration_snapshot`` so runs created from
-    the agent editor or provisioned org defaults still resolve against the
-    voice catalog instead of silently billing at zero.
+    provider + voice in ``model_configuration_snapshot``, and finally to the
+    provider's base rate (or ``"default"`` fallback pricing) at the standard
+    quality tier so uncatalogued voices do not silently bill at zero when
+    provider pricing is configured.
     """
+    from api.services.voice_catalog.pricing import DEFAULT_TIER, compute_price_per_minute
+
     entry = None
     context = getattr(run, "initial_context", None) or {}
     entry_uuid = context.get("voice_catalog_entry_uuid")
@@ -51,25 +54,42 @@ async def _resolve_price(run: Any) -> dict[str, Any]:
                 getattr(run, "id", None),
                 entry_uuid,
             )
-            return {"entry": None, "price_per_minute_usd": 0.0}
 
-    if entry is None:
-        tts_provider, tts_voice = _tts_provider_and_voice_from_run(run)
-        if tts_provider and tts_voice:
-            entry = await db_client.get_voice_catalog_entry_by_voice_id(
-                tts_provider, tts_voice
-            )
+    tts_provider, tts_voice = _tts_provider_and_voice_from_run(run)
+    if entry is None and tts_provider and tts_voice:
+        entry = await db_client.get_voice_catalog_entry_by_voice_id(
+            tts_provider, tts_voice
+        )
 
-    if entry is None:
-        return {"entry": None, "price_per_minute_usd": 0.0}
+    if entry is not None:
+        return {
+            "entry": entry,
+            "voice_name": entry.name,
+            "provider": entry.provider,
+            "tier": entry.tier,
+            "price_per_minute_usd": compute_price_per_minute(
+                await _base_rate(entry.provider), entry.tier
+            ),
+        }
 
-    from api.services.voice_catalog.pricing import compute_price_per_minute
+    base_rate = await _base_rate(tts_provider)
+    if base_rate <= 0:
+        base_rate = await _base_rate("default")
+    if base_rate <= 0:
+        return {
+            "entry": None,
+            "voice_name": tts_voice,
+            "provider": tts_provider,
+            "tier": None,
+            "price_per_minute_usd": 0.0,
+        }
 
     return {
-        "entry": entry,
-        "price_per_minute_usd": compute_price_per_minute(
-            await _base_rate(entry.provider), entry.tier
-        ),
+        "entry": None,
+        "voice_name": tts_voice,
+        "provider": tts_provider,
+        "tier": DEFAULT_TIER,
+        "price_per_minute_usd": compute_price_per_minute(base_rate, DEFAULT_TIER),
     }
 
 
@@ -129,9 +149,9 @@ async def record_run_usage(workflow_run_id: int) -> None:
             cost_micros=cost,
             workflow_id=getattr(run, "workflow_id", None),
             voice_catalog_entry_uuid=getattr(entry, "uuid", None),
-            voice_name=getattr(entry, "name", None),
-            provider=getattr(entry, "provider", None),
-            tier=getattr(entry, "tier", None),
+            voice_name=resolved.get("voice_name"),
+            provider=resolved.get("provider"),
+            tier=resolved.get("tier"),
             duration_seconds=duration,
             price_per_minute_usd=price,
             kind="call",

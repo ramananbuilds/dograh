@@ -33,13 +33,15 @@ from api.db.organization_provisioning_client import (
     STATUS_FAILED,
     STATUS_PROVISIONED,
 )
-from api.services.configuration.model_connections import (
-    dograh_model_configuration_spec,
-)
+from api.services.configuration.defaults import DEFAULT_SERVICE_PROVIDERS
 from api.services.configuration.platform_connections import (
     PlatformConnectionNotFound,
     available_platform_providers,
-    resolve_platform_connection,
+    materialize_or_reuse_org_connection,
+)
+from api.services.configuration.registry import (
+    ServiceType,
+    get_service_configuration,
 )
 from api.services.organization_bootstrap import ensure_organization_bootstrapped
 
@@ -96,6 +98,85 @@ async def provisioning_status(organization_id: int) -> dict[str, Any]:
     }
 
 
+def _provider_role_count(provider: str) -> int:
+    return sum(
+        1
+        for role_name in ("llm", "stt", "tts", "embeddings")
+        if get_service_configuration(ServiceType[role_name.upper()], provider)
+        is not None
+    )
+
+
+def _build_multi_provider_spec(
+    materialized: list[tuple[str, str]],
+) -> dict[str, Any]:
+    """Build a pipeline spec assigning each service role to a supporting provider.
+
+    ``materialized`` is a list of ``(provider, connection_uuid)`` pairs. For each
+    role (``llm``, ``stt``, ``tts``, ``embeddings``), prefers:
+    1. ``DEFAULT_SERVICE_PROVIDERS[role]`` if provisioned;
+    2. the most specialised supporting provider (fewest supported roles, so e.g.
+       ``deepgram`` wins STT and ``cartesia`` wins TTS over multi-role ``openai``);
+    3. the primary connection if no provisioned provider covers that role.
+    """
+    primary_uuid = materialized[0][1]
+    by_provider = dict(materialized)
+    spec: dict[str, Any] = {"version": 3, "mode": "pipeline"}
+    for role in ("llm", "stt", "tts", "embeddings"):
+        service_type = ServiceType[role.upper()]
+        default_provider = DEFAULT_SERVICE_PROVIDERS.get(role)
+        default_id = (
+            default_provider.value
+            if hasattr(default_provider, "value")
+            else str(default_provider)
+        )
+        if default_id in by_provider and (
+            get_service_configuration(service_type, default_id) is not None
+        ):
+            chosen_uuid = by_provider[default_id]
+        else:
+            candidates = [
+                (provider, uuid)
+                for provider, uuid in materialized
+                if get_service_configuration(service_type, provider) is not None
+            ]
+            if candidates:
+                candidates.sort(key=lambda item: _provider_role_count(item[0]))
+                chosen_uuid = candidates[0][1]
+            else:
+                chosen_uuid = primary_uuid
+        spec[role] = {"provider_connection_uuid": str(chosen_uuid), "settings": {}}
+    return spec
+
+
+async def _upsert_default_configuration(
+    organization_id: int, spec: dict[str, Any]
+) -> None:
+    existing = await db_client.list_named_model_configurations(
+        organization_id, active_only=False
+    )
+    match = next(
+        (row for row in existing if row.name == DEFAULT_CONFIGURATION_NAME),
+        None,
+    )
+    if match is None:
+        created = await db_client.create_named_model_configuration(
+            organization_id,
+            name=DEFAULT_CONFIGURATION_NAME,
+            configuration=spec,
+        )
+        config_uuid = created.uuid
+    else:
+        await db_client.update_named_model_configuration(
+            organization_id,
+            match.uuid,
+            configuration=spec,
+            is_active=True,
+        )
+        config_uuid = match.uuid
+    await db_client.set_default_named_model_configuration(organization_id, config_uuid)
+
+
 async def provision_organization(
     organization_id: int,
     *,
@@ -105,16 +186,19 @@ async def provision_organization(
 ) -> dict[str, Any]:
     """Provision one organization. Idempotent unless ``force``.
 
-    ``provider`` selects which platform connection to materialise; when omitted
-    the lowest-id active platform connection wins, which makes the platform
-    operator's first-created connection the default without a settings surface.
+    When ``provider`` is omitted, every active platform connection with
+    credentials is materialized into the organization and mapped by capability
+    (``llm``, ``stt``, ``tts``, ``embeddings``) into the default model
+    configuration. When ``provider`` is supplied, only that provider is used.
     """
     existing = await db_client.get_provisioning_status(organization_id)
     if existing == STATUS_PROVISIONED and not force:
         return await provisioning_status(organization_id)
 
-    providers = await available_platform_providers()
-    if not providers:
+    active_connections = await db_client.list_platform_provider_connections(
+        active_only=True
+    )
+    if not active_connections:
         await db_client.record_provisioning_failed(
             organization_id,
             detail=(
@@ -124,51 +208,51 @@ async def provision_organization(
         )
         raise ProvisioningError("No active platform provider connection is configured.")
 
-    chosen = provider or providers[0]
-    if chosen not in providers:
-        await db_client.record_provisioning_failed(
-            organization_id,
-            detail=f"Platform has no active connection for provider {chosen!r}.",
-        )
-        raise ProvisioningError(
-            f"Platform has no active connection for provider {chosen!r}."
-        )
+    if provider is not None:
+        sources = [row for row in active_connections if row.provider == provider]
+        if not sources:
+            await db_client.record_provisioning_failed(
+                organization_id,
+                detail=f"Platform has no active connection for provider {provider!r}.",
+            )
+            raise ProvisioningError(
+                f"Platform has no active connection for provider {provider!r}."
+            )
+        sources = [sources[0]]
+    else:
+        # One connection per distinct provider (lowest id wins), matching
+        # resolve_platform_connection's ordering.
+        seen_providers: set[str] = set()
+        sources = []
+        for row in active_connections:
+            if row.provider in seen_providers:
+                continue
+            seen_providers.add(row.provider)
+            sources.append(row)
 
-    try:
-        source = await resolve_platform_connection(chosen)
-    except PlatformConnectionNotFound:
-        # Lost the race with a concurrent delete; surface it as a retryable
-        # provisioning failure rather than a 500.
-        await db_client.record_provisioning_failed(
-            organization_id,
-            detail=f"Platform connection for {chosen!r} disappeared mid-provision.",
-        )
-        raise ProvisioningError(
-            "Platform connection disappeared; retry provisioning."
-        ) from None
-
-    credentials = dict(source.credentials or {})
-    if not credentials:
+    valid_sources = [row for row in sources if dict(row.credentials or {})]
+    if not valid_sources:
+        first = sources[0]
         await db_client.record_provisioning_failed(
             organization_id,
             detail=(
-                f"Platform connection {source.name!r} has no credentials. "
+                f"Platform connection {first.name!r} has no credentials. "
                 "Edit it under Platform providers, then retry."
             ),
         )
         raise ProvisioningError(
-            f"Platform connection {source.name!r} has no credentials."
+            f"Platform connection {first.name!r} has no credentials."
         )
 
     try:
-        await db_client.bootstrap_default_model_configuration(
-            organization_id,
-            connection_name=source.name,
-            provider=source.provider,
-            credentials=credentials,
-            configuration_name=DEFAULT_CONFIGURATION_NAME,
-            configuration_for=dograh_model_configuration_spec,
-        )
+        materialized: list[tuple[str, str]] = []
+        for source in valid_sources:
+            conn_uuid = await materialize_or_reuse_org_connection(
+                organization_id, source, force=force
+            )
+            materialized.append((source.provider, conn_uuid))
+        spec = _build_multi_provider_spec(materialized)
+        await _upsert_default_configuration(organization_id, spec)
     except Exception as exc:  # noqa: BLE001 - reported to the operator
         logger.opt(exception=True).warning(
             "Failed to write default model configuration for org {}",
@@ -195,7 +279,8 @@ async def provision_organization(
 
     await ensure_wallet(organization_id)
 
-    detail = f"Provider {source.provider} via {source.name}"
+    summary_parts = [f"{src.provider} ({src.name})" for src in valid_sources]
+    detail = f"Providers: {', '.join(summary_parts)}"
     if not sip_ok:
         detail = f"{detail}; managed SIP connectivity is still pending"
 

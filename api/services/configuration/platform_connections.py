@@ -118,3 +118,44 @@ async def available_platform_providers() -> list[str]:
     """Providers the platform can currently provision, sorted, deduplicated."""
     connections = await db_client.list_platform_provider_connections(active_only=True)
     return sorted({row.provider for row in connections})
+
+
+async def materialize_or_reuse_org_connection(
+    organization_id: int,
+    source: PlatformProviderConnectionModel,
+    *,
+    force: bool = False,
+) -> str:
+    """Copy ``source`` into ``organization_id`` idempotently, returning its uuid."""
+    existing = await db_client.list_provider_connections(
+        organization_id, active_only=False
+    )
+    match = next(
+        (
+            row
+            for row in existing
+            if row.provider == source.provider
+            and row.name in {source.name, PROVISIONED_CONNECTION_NAME}
+        ),
+        None,
+    )
+    if match is not None:
+        if force:
+            await db_client.update_provider_connection(
+                organization_id,
+                match.uuid,
+                name=source.name,
+                credentials=dict(source.credentials or {}),
+                connection_settings=dict(source.connection_settings or {}),
+                is_active=True,
+            )
+        return match.uuid
+
+    row = await db_client.create_provider_connection(
+        organization_id,
+        name=source.name,
+        provider=source.provider,
+        credentials=dict(source.credentials or {}),
+        connection_settings=dict(source.connection_settings or {}),
+    )
+    return row.uuid
