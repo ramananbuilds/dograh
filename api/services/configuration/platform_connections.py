@@ -141,13 +141,16 @@ async def materialize_or_reuse_org_connection(
     )
     if match is not None:
         if force:
+            if getattr(match, "archived_at", None) is not None:
+                await db_client.restore_provider_connection(organization_id, match.uuid)
             await db_client.update_provider_connection(
                 organization_id,
                 match.uuid,
-                name=source.name,
-                credentials=dict(source.credentials or {}),
-                connection_settings=dict(source.connection_settings or {}),
-                is_active=True,
+                changes={
+                    "name": source.name,
+                    "credentials": dict(source.credentials or {}),
+                    "connection_settings": dict(source.connection_settings or {}),
+                },
             )
         return match.uuid
 

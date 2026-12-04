@@ -166,11 +166,14 @@ async def _upsert_default_configuration(
         )
         config_uuid = created.uuid
     else:
+        if getattr(match, "archived_at", None) is not None:
+            await db_client.restore_named_model_configuration(
+                organization_id, match.uuid
+            )
         await db_client.update_named_model_configuration(
             organization_id,
             match.uuid,
-            configuration=spec,
-            is_active=True,
+            changes={"configuration": spec},
         )
         config_uuid = match.uuid
     await db_client.set_default_named_model_configuration(organization_id, config_uuid)
