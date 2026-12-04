@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  CreditCard,
   LayoutDashboard,
   LayoutGrid,
   LogOut,
@@ -60,6 +61,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { title: 'Templates', url: '/client/templates', icon: Wand2 },
   { title: 'Campaigns', url: '/client/campaigns', icon: Megaphone },
   { title: 'Usage', url: '/client/usage', icon: BarChart3 },
+  { title: 'Billing', url: '/client/billing', icon: CreditCard },
 ];
 
 export function ClientNav({ children }: { children: ReactNode }) {

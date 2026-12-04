@@ -39,8 +39,9 @@ describe('ClientNav', () => {
     expect(within(nav).getByRole('link', { name: /Templates/i })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: /Campaigns/i })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: /Usage/i })).toBeTruthy();
-    // Six, not seven: the wordmark is outside the nav.
-    expect(within(nav).getAllByRole('link')).toHaveLength(6);
+    expect(within(nav).getByRole('link', { name: /Billing/i })).toBeTruthy();
+    // Seven, not eight: the wordmark is outside the nav.
+    expect(within(nav).getAllByRole('link')).toHaveLength(7);
   });
 
   it('never shows an operator destination', () => {

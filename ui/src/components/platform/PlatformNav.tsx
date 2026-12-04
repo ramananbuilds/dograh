@@ -8,6 +8,7 @@ import {
   Plug,
   ServerCog,
   Shield,
+  Users,
   Workflow,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -74,6 +75,12 @@ const PLATFORM_NAV_ITEMS: readonly PlatformNavItem[] = [
     url: '/platform/billing',
     icon: CreditCard,
     allowedRoles: ['superadmin', 'billing'],
+  },
+  {
+    title: 'Staff roles',
+    url: '/platform/staff',
+    icon: Users,
+    allowedRoles: ['superadmin'],
   },
 ];
 

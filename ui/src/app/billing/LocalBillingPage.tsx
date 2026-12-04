@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/table';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
+import { isAdminRole, useRole } from '@/lib/auth/roles';
 
 interface WalletState {
   balance_usd: number;
@@ -98,6 +99,8 @@ const KIND_LABELS: Record<string, string> = {
 
 export default function LocalBillingPage() {
   const { user, loading: authLoading } = useAuth();
+  const { role } = useRole();
+  const canRequestTopUp = !role || isAdminRole(role);
   const hasFetched = useRef(false);
 
   const [wallet, setWallet] = useState<WalletState | null>(null);
@@ -231,65 +234,67 @@ export default function LocalBillingPage() {
         </Card>
       </div>
 
-      <PageSection
-        title="Add credit"
-        description="Pay by UPI or bank transfer, then submit the reference here. Credit is added once the transfer is verified."
-      >
-        <div className="grid gap-4 sm:grid-cols-4 sm:items-end">
-          <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Amount (USD)</Label>
-            <Input
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="10.00"
-              inputMode="decimal"
-            />
+      {canRequestTopUp && (
+        <PageSection
+          title="Add credit"
+          description="Pay by UPI or bank transfer, then submit the reference here. Credit is added once the transfer is verified."
+        >
+          <div className="grid gap-4 sm:grid-cols-4 sm:items-end">
+            <div className="space-y-1.5">
+              <Label className="text-xs text-muted-foreground">Amount (USD)</Label>
+              <Input
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="10.00"
+                inputMode="decimal"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs text-muted-foreground">Method</Label>
+              <Select value={method} onValueChange={setMethod}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="upi">UPI</SelectItem>
+                  <SelectItem value="bank">Bank transfer</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs text-muted-foreground">
+                Payment reference
+              </Label>
+              <Input
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+                placeholder="UPI transaction id / UTR"
+              />
+            </div>
+            <Button onClick={() => void handleTopUp()} disabled={submitting}>
+              {submitting ? <Loader2 className="animate-spin" /> : null}
+              Request top-up
+            </Button>
           </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Method</Label>
-            <Select value={method} onValueChange={setMethod}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="upi">UPI</SelectItem>
-                <SelectItem value="bank">Bank transfer</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">
-              Payment reference
-            </Label>
-            <Input
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-              placeholder="UPI transaction id / UTR"
-            />
-          </div>
-          <Button onClick={() => void handleTopUp()} disabled={submitting}>
-            {submitting ? <Loader2 className="animate-spin" /> : null}
-            Request top-up
-          </Button>
-        </div>
 
-        {topUps.filter((row) => row.status === 'pending').length > 0 && (
-          <div className="mt-4 space-y-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
-            <p className="text-sm font-medium">
-              Awaiting verification
-            </p>
-            {topUps
-              .filter((row) => row.status === 'pending')
-              .map((row) => (
-                <p key={row.id} className="text-sm text-muted-foreground">
-                  {usd(row.amount_usd)} by {row.method.toUpperCase()}
-                  {row.reference ? ` · ref ${row.reference}` : ''} · requested{' '}
-                  {when(row.created_at)}
-                </p>
-              ))}
-          </div>
-        )}
-      </PageSection>
+          {topUps.filter((row) => row.status === 'pending').length > 0 && (
+            <div className="mt-4 space-y-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
+              <p className="text-sm font-medium">
+                Awaiting verification
+              </p>
+              {topUps
+                .filter((row) => row.status === 'pending')
+                .map((row) => (
+                  <p key={row.id} className="text-sm text-muted-foreground">
+                    {usd(row.amount_usd)} by {row.method.toUpperCase()}
+                    {row.reference ? ` · ref ${row.reference}` : ''} · requested{' '}
+                    {when(row.created_at)}
+                  </p>
+                ))}
+            </div>
+          )}
+        </PageSection>
+      )}
 
       <PageSection
         title="Usage"

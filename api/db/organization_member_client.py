@@ -7,12 +7,13 @@ outside ``api/enums.py``.
 
 from typing import Optional
 
-from sqlalchemy import exists, select
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from api.db.base_client import BaseDBClient
 from api.db.models import (
     OrganizationMemberModel,
+    UserModel,
     organization_users_association,
 )
 from api.services.auth.roles import OrgRole, parse_role
@@ -112,3 +113,94 @@ class OrganizationMemberClient(BaseDBClient):
                 .order_by(OrganizationMemberModel.id)
             )
             return list(result.scalars().all())
+
+    async def list_organization_members_with_users(
+        self, organization_id: int
+    ) -> list[dict]:
+        """List all members of ``organization_id`` with email and effective role."""
+        async with self.async_session() as session:
+            explicit_rows = (
+                await session.execute(
+                    select(OrganizationMemberModel, UserModel)
+                    .join(UserModel, UserModel.id == OrganizationMemberModel.user_id)
+                    .where(OrganizationMemberModel.organization_id == organization_id)
+                    .order_by(OrganizationMemberModel.id)
+                )
+            ).all()
+
+            seen_ids: set[int] = set()
+            members: list[dict] = []
+            for member, user in explicit_rows:
+                seen_ids.add(user.id)
+                members.append(
+                    {
+                        "user_id": user.id,
+                        "email": user.email,
+                        "role": member.role,
+                        "created_at": member.created_at.isoformat()
+                        if member.created_at
+                        else None,
+                    }
+                )
+
+            legacy_users = (
+                (
+                    await session.execute(
+                        select(UserModel)
+                        .join(
+                            organization_users_association,
+                            organization_users_association.c.user_id == UserModel.id,
+                        )
+                        .where(
+                            organization_users_association.c.organization_id
+                            == organization_id
+                        )
+                        .order_by(UserModel.id)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for user in legacy_users:
+                if user.id in seen_ids:
+                    continue
+                members.append(
+                    {
+                        "user_id": user.id,
+                        "email": user.email,
+                        "role": OrgRole.ADMIN.value,
+                        "created_at": user.created_at.isoformat()
+                        if user.created_at
+                        else None,
+                    }
+                )
+            return members
+
+    async def remove_user_from_organization(
+        self, user_id: int, organization_id: int
+    ) -> bool:
+        """Remove ``user_id`` from ``organization_id`` and return whether any row existed."""
+        async with self.async_session() as session:
+            del_member = await session.execute(
+                delete(OrganizationMemberModel).where(
+                    OrganizationMemberModel.user_id == user_id,
+                    OrganizationMemberModel.organization_id == organization_id,
+                )
+            )
+            del_assoc = await session.execute(
+                delete(organization_users_association).where(
+                    organization_users_association.c.user_id == user_id,
+                    organization_users_association.c.organization_id
+                    == organization_id,
+                )
+            )
+            await session.execute(
+                update(UserModel)
+                .where(
+                    UserModel.id == user_id,
+                    UserModel.selected_organization_id == organization_id,
+                )
+                .values(selected_organization_id=None)
+            )
+            await session.commit()
+            return (del_member.rowcount or 0) > 0 or (del_assoc.rowcount or 0) > 0
