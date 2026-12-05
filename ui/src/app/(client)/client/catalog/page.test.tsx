@@ -73,8 +73,8 @@ describe('ClientCatalogPage', () => {
 
     expect(await screen.findByText('Aria')).toBeTruthy();
     expect(screen.getByText('Ravi')).toBeTruthy();
-    expect(screen.getByText('$0.1500')).toBeTruthy();
-    expect(screen.getByText('$0.2500')).toBeTruthy();
+    expect(screen.getByText('₹0.1500')).toBeTruthy();
+    expect(screen.getByText('₹0.2500')).toBeTruthy();
   });
 
   it('never renders a provider name or a base rate', async () => {
@@ -92,7 +92,7 @@ describe('ClientCatalogPage', () => {
     await screen.findByText('Aria');
 
     expect(screen.getByText(/2 voices/)).toBeTruthy();
-    expect(screen.getByText(/\$0\.1500–\$0\.2500 per minute/)).toBeTruthy();
+    expect(screen.getByText(/₹0\.1500–₹0\.2500 per minute/)).toBeTruthy();
   });
 
   it('searches by name', async () => {

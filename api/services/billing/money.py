@@ -12,12 +12,25 @@ Every function here is total: it never raises on bad input, because these are
 called while a call is being finalised and a crash there loses the record.
 """
 
+import os
 from decimal import ROUND_HALF_UP, Decimal
+
+from api.constants import BILLING_CURRENCY
 
 MICROS_PER_USD = 1_000_000
 
-# The free grant a new organization gets. ~$1, per the locked decision.
-SIGNUP_GRANT_MICROS = 1_000_000
+_CURRENCY_SYMBOLS = {
+    "INR": "₹",
+    "USD": "$",
+}
+
+_DEFAULT_SIGNUP_GRANT_MICROS = (
+    100 * MICROS_PER_USD if BILLING_CURRENCY == "INR" else 1 * MICROS_PER_USD
+)
+# Default trial balance for a new workspace wallet (₹100 in INR, $1 in USD).
+SIGNUP_GRANT_MICROS = int(
+    os.getenv("BILLING_SIGNUP_GRANT_MICROS") or _DEFAULT_SIGNUP_GRANT_MICROS
+)
 
 # Below this the wallet is treated as empty: a call that would cost less than
 # this cannot be meaningfully billed, and blocking on it would strand a user
@@ -50,6 +63,13 @@ def from_micros(micros: int | None) -> float:
     except (TypeError, ValueError):
         return 0.0
     return value / MICROS_PER_USD
+
+
+def format_currency(micros: int | None, currency: str | None = None) -> str:
+    """Format integer micros in the configured currency (e.g. ``₹100.00`` or ``$1.50``)."""
+    code = (currency or BILLING_CURRENCY or "INR").strip().upper()
+    symbol = _CURRENCY_SYMBOLS.get(code, f"{code} ")
+    return f"{symbol}{from_micros(micros):,.2f}"
 
 
 def format_usd(micros: int | None) -> str:

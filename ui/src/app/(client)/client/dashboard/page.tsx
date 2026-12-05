@@ -16,8 +16,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useBillingCurrency } from '@/context/AppConfigContext';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
+import { formatBillingMoney } from '@/lib/billingDisplay';
 
 interface SpendByVoice {
   voice: string;
@@ -38,15 +40,6 @@ interface Summary {
   spend_by_voice: SpendByVoice[];
 }
 
-function usd(value: number | null | undefined): string {
-  return (value ?? 0).toLocaleString(undefined, {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
 function duration(seconds: number | null | undefined): string {
   if (!seconds) return '—';
   if (seconds < 60) return `${Math.round(seconds)}s`;
@@ -55,6 +48,9 @@ function duration(seconds: number | null | undefined): string {
 
 export default function ClientDashboardPage() {
   const { user, loading: authLoading } = useAuth();
+  const billingCurrency = useBillingCurrency();
+  const money = (value: number | null | undefined) =>
+    formatBillingMoney(value, billingCurrency, 2, 2);
   const hasFetched = useRef(false);
 
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -92,8 +88,8 @@ export default function ClientDashboardPage() {
           value: String(summary.calls),
           hint: summary.active_calls > 0 ? `${summary.active_calls} in progress` : undefined,
         },
-        { label: 'Total cost', value: usd(summary.cost_usd) },
-        { label: 'Balance', value: usd(summary.balance_usd) },
+        { label: 'Total cost', value: money(summary.cost_usd) },
+        { label: 'Balance', value: money(summary.balance_usd) },
         {
           label: 'Avg duration',
           value: duration(summary.average_duration_seconds),
@@ -156,7 +152,7 @@ export default function ClientDashboardPage() {
                     {duration(row.seconds)}
                   </TableCell>
                   <TableCell className="text-right font-medium">
-                    {usd(row.cost_usd)}
+                    {money(row.cost_usd)}
                   </TableCell>
                 </TableRow>
               ))}

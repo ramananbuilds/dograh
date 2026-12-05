@@ -15,8 +15,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useBillingCurrency } from '@/context/AppConfigContext';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
+import { formatBillingMoney } from '@/lib/billingDisplay';
 
 interface LedgerRow {
   id: number;
@@ -33,25 +35,11 @@ interface WalletState {
   spent_usd: number;
 }
 
-function usd(value: number | null | undefined): string {
-  return (value ?? 0).toLocaleString(undefined, {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 4,
-  });
-}
-
-/**
- * What the client has spent, by voice.
- *
- * Deliberately not the operator's `MetricsCards`: that component reports
- * platform-side telemetry (infrastructure, provider health) which is not a
- * client's business. Cost per call comes from the `usage_events` ledger, so it
- * is the number the client was actually charged.
- */
 export default function ClientUsagePage() {
   const { user, loading: authLoading } = useAuth();
+  const billingCurrency = useBillingCurrency();
+  const money = (value: number | null | undefined) =>
+    formatBillingMoney(value, billingCurrency, 2, 4);
   const hasFetched = useRef(false);
 
   const [wallet, setWallet] = useState<WalletState | null>(null);
@@ -139,13 +127,13 @@ export default function ClientUsagePage() {
         <Card>
           <CardContent className="pt-6">
             <div className="text-sm text-muted-foreground">Balance</div>
-            <div className="text-3xl font-bold">{usd(wallet?.balance_usd)}</div>
+            <div className="text-3xl font-bold">{money(wallet?.balance_usd)}</div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-6">
             <div className="text-sm text-muted-foreground">Total spent</div>
-            <div className="text-3xl font-bold">{usd(wallet?.spent_usd)}</div>
+            <div className="text-3xl font-bold">{money(wallet?.spent_usd)}</div>
           </CardContent>
         </Card>
         <Card>
@@ -192,7 +180,7 @@ export default function ClientUsagePage() {
                       {totals.seconds}s
                     </TableCell>
                     <TableCell className="text-right font-medium">
-                      {usd(totals.amount)}
+                      {money(totals.amount)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -233,7 +221,7 @@ export default function ClientUsagePage() {
                       {row.duration_seconds}s
                     </TableCell>
                     <TableCell className="text-right font-medium">
-                      {usd(row.amount_usd)}
+                      {money(row.amount_usd)}
                     </TableCell>
                   </TableRow>
                 ))}

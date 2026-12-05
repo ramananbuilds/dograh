@@ -3,10 +3,12 @@
 The properties here are the ones that make the ledger auditable after the fact.
 """
 
+from api.constants import BILLING_CURRENCY
 from api.services.billing.money import (
     MICROS_PER_USD,
     SIGNUP_GRANT_MICROS,
     cost_micros,
+    format_currency,
     format_usd,
     from_micros,
     to_micros,
@@ -18,9 +20,13 @@ def test_round_trip_is_exact():
     assert to_micros(from_micros(1_234_567)) == 1_234_567
 
 
-def test_signup_grant_is_one_dollar():
-    assert SIGNUP_GRANT_MICROS == 1_000_000
-    assert from_micros(SIGNUP_GRANT_MICROS) == 1.0
+def test_signup_grant_matches_configured_currency():
+    if BILLING_CURRENCY == "INR":
+        assert SIGNUP_GRANT_MICROS == 100_000_000
+        assert from_micros(SIGNUP_GRANT_MICROS) == 100.0
+    else:
+        assert SIGNUP_GRANT_MICROS == 1_000_000
+        assert from_micros(SIGNUP_GRANT_MICROS) == 1.0
 
 
 def test_rate_below_a_cent_survives():
@@ -50,6 +56,12 @@ def test_format_usd_is_two_decimals():
     assert format_usd(1_500_000) == "$1.50"
     assert format_usd(0) == "$0.00"
     assert format_usd(1_234_567) == "$1.23"
+
+
+def test_format_currency_supports_inr_and_usd():
+    assert format_currency(100_000_000, "INR") == "₹100.00"
+    assert format_currency(1_500_000, "INR") == "₹1.50"
+    assert format_currency(1_500_000, "USD") == "$1.50"
 
 
 def test_cost_prorates_by_whole_seconds():

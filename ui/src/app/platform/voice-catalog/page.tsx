@@ -34,8 +34,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useBillingCurrency } from '@/context/AppConfigContext';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
+import { formatBillingMoney } from '@/lib/billingDisplay';
 
 interface CatalogEntry {
   uuid: string;
@@ -76,13 +78,11 @@ const TIER_FALLBACK: Tier[] = [
   { value: 'premium', label: 'Premium', multiplier: 2.5, description: '' },
 ];
 
-function money(value: number): string {
-  // Per-minute rates are fractions of a cent; 4dp keeps them legible.
-  return `$${value.toFixed(4)}`;
-}
-
 export default function VoiceCatalogAdminPage() {
   const { user, loading: authLoading } = useAuth();
+  const billingCurrency = useBillingCurrency();
+  const money = (value: number) =>
+    formatBillingMoney(value, billingCurrency, 4, 4);
   const hasFetched = useRef(false);
 
   const [entries, setEntries] = useState<CatalogEntry[]>([]);
@@ -590,6 +590,7 @@ function PricingForm({
   onSave: (provider: string, rate: string) => Promise<void>;
   saving: boolean;
 }) {
+  const billingCurrency = useBillingCurrency();
   const [provider, setProvider] = useState(initialProvider);
   const [rate, setRate] = useState(initialRate);
 
@@ -606,11 +607,11 @@ function PricingForm({
         </Field>
       </div>
       <div className="w-40">
-        <Field label="Base rate / min (USD)">
+        <Field label={`Base rate / min (${billingCurrency})`}>
           <Input
             value={rate}
             onChange={(e) => setRate(e.target.value)}
-            placeholder="0.1500"
+            placeholder={billingCurrency === 'INR' ? '1.5000' : '0.1500'}
             inputMode="decimal"
           />
         </Field>

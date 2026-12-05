@@ -23,8 +23,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useBillingCurrency } from '@/context/AppConfigContext';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
+import { formatBillingMoney } from '@/lib/billingDisplay';
 
 interface TopUpRow {
   id: number;
@@ -48,15 +50,6 @@ interface InvoiceRow {
   erpnext_error: string | null;
 }
 
-function usd(value: number | null | undefined): string {
-  return (value ?? 0).toLocaleString(undefined, {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
 function when(value: string | null): string {
   if (!value) return '—';
   const parsed = new Date(value);
@@ -65,6 +58,9 @@ function when(value: string | null): string {
 
 export default function PlatformBillingPage() {
   const { user, loading: authLoading } = useAuth();
+  const billingCurrency = useBillingCurrency();
+  const money = (value: number | null | undefined) =>
+    formatBillingMoney(value, billingCurrency, 2, 2);
   const hasFetched = useRef(false);
 
   const [topUps, setTopUps] = useState<TopUpRow[]>([]);
@@ -112,7 +108,7 @@ export default function PlatformBillingPage() {
         toast.error(detailFromError(response.error, 'Failed to mark the top-up paid'));
         return;
       }
-      toast.success(`Credited ${usd(row.amount_usd)} to organization ${row.organization_id}`);
+      toast.success(`Credited ${money(row.amount_usd)} to organization ${row.organization_id}`);
       await load();
     } catch (error) {
       toast.error(detailFromError(error, 'Failed to mark the top-up paid'));
@@ -236,7 +232,7 @@ export default function PlatformBillingPage() {
               {pending.map((row) => (
                 <TableRow key={row.id}>
                   <TableCell className="font-medium">{row.organization_id}</TableCell>
-                  <TableCell>{usd(row.amount_usd)}</TableCell>
+                  <TableCell>{money(row.amount_usd)}</TableCell>
                   <TableCell className="text-muted-foreground">
                     {row.method.toUpperCase()}
                   </TableCell>
@@ -309,7 +305,7 @@ export default function PlatformBillingPage() {
                 <TableRow key={row.id}>
                   <TableCell className="font-medium">{row.invoice_number}</TableCell>
                   <TableCell>{row.organization_id}</TableCell>
-                  <TableCell>{usd(row.total_usd)}</TableCell>
+                  <TableCell>{money(row.total_usd)}</TableCell>
                   <TableCell>
                     <Badge variant={row.status === 'paid' ? 'secondary' : 'outline'}>
                       {row.status}

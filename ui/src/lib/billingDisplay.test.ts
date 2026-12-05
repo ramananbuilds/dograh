@@ -1,6 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { formatRoundingPolicy } from "@/lib/billingDisplay";
+import {
+    formatBillingMoney,
+    formatRoundingPolicy,
+    normalizeBillingCurrency,
+} from "@/lib/billingDisplay";
+
+describe("formatBillingMoney", () => {
+    it("defaults to INR", () => {
+        expect(normalizeBillingCurrency(undefined)).toBe("INR");
+        expect(formatBillingMoney(1.5)).toBe("₹1.50");
+        expect(formatBillingMoney(0.15, undefined, 4, 4)).toBe("₹0.1500");
+    });
+
+    it("supports explicit USD formatting", () => {
+        expect(formatBillingMoney(1.5, "USD")).toBe("$1.50");
+        expect(formatBillingMoney(0.15, "usd", 4, 4)).toBe("$0.1500");
+    });
+});
 
 describe("formatRoundingPolicy", () => {
     it.each([

@@ -19,7 +19,12 @@ from typing import Any, Protocol
 import httpx
 from loguru import logger
 
-from api.constants import ERPNext_API_KEY, ERPNext_API_SECRET, ERPNext_API_URL
+from api.constants import (
+    BILLING_CURRENCY,
+    ERPNext_API_KEY,
+    ERPNext_API_SECRET,
+    ERPNext_API_URL,
+)
 
 
 @dataclass(frozen=True)
@@ -118,7 +123,7 @@ def _document_payload(document: InvoiceDocument, doctype: str) -> dict[str, Any]
         "customer": document.organization_name,
         "posting_date": document.period_end[:10],
         "due_date": document.period_end[:10],
-        "currency": "USD",
+        "currency": BILLING_CURRENCY,
         "items": document.line_items,
         "total": round(document.total_usd, 6),
         "taxes": [],

@@ -179,14 +179,14 @@ async def test_debit_reduces_the_balance(db_session):
 @pytest.mark.asyncio
 async def test_debit_refuses_to_go_negative(db_session):
     org = await _org(db_session, "overdraw")
-    await ensure_wallet(org.id)
+    await ensure_wallet(org.id, opening_micros=1_000_000)
     await debit_for_run(org.id, workflow_run_id=None, cost_micros=999_000)
 
     with pytest.raises(InsufficientFunds) as excinfo:
         await debit_for_run(org.id, workflow_run_id=None, cost_micros=999_000)
 
-    assert excinfo.value.balance_micros == SIGNUP_GRANT_MICROS - 999_000
-    assert await get_balance_micros(org.id) == SIGNUP_GRANT_MICROS - 999_000
+    assert excinfo.value.balance_micros == 1_000
+    assert await get_balance_micros(org.id) == 1_000
 
 
 @pytest.mark.asyncio
@@ -232,7 +232,7 @@ async def test_concurrent_debits_do_not_overdraw(monkeypatch):
 async def _concurrent_debits_scenario():
     org = await _real_org(client, "concurrent")
     try:
-        await ensure_wallet(org.id)
+        await ensure_wallet(org.id, opening_micros=1_000_000)
 
         # Unique per run: workflow_run_id is globally unique, so a leftover row
         # from an earlier run would make the debit idempotently return instead

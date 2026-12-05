@@ -20,8 +20,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useBillingCurrency } from '@/context/AppConfigContext';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
+import { formatBillingMoney } from '@/lib/billingDisplay';
 
 interface CatalogVoice {
   uuid: string;
@@ -48,14 +50,11 @@ interface Facets {
 
 const ALL = '__all__';
 
-function price(value: number): string {
-  // Sub-cent rates are the norm here; 4dp keeps a $0.0031 rate distinguishable
-  // from a $0.0030 one.
-  return `$${value.toFixed(4)}`;
-}
-
 export default function ClientCatalogPage() {
   const { user, loading: authLoading } = useAuth();
+  const billingCurrency = useBillingCurrency();
+  const price = (value: number) =>
+    formatBillingMoney(value, billingCurrency, 4, 4);
   const hasFetched = useRef(false);
 
   const [voices, setVoices] = useState<CatalogVoice[]>([]);

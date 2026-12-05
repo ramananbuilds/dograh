@@ -62,22 +62,22 @@ describe('LocalBillingPage', () => {
   it('renders the balance, spend and credit totals', async () => {
     render(<LocalBillingPage />);
 
-    expect(await screen.findByText('$1.50')).toBeTruthy();
-    expect(screen.getByText('$0.25')).toBeTruthy();
-    expect(screen.getByText('$1.75')).toBeTruthy();
+    expect(await screen.findByText('₹1.50')).toBeTruthy();
+    expect(screen.getByText('₹0.25')).toBeTruthy();
+    expect(screen.getByText('₹1.75')).toBeTruthy();
   });
 
   it('lists a charge with its voice, rate and amount', async () => {
     render(<LocalBillingPage />);
-    await screen.findByText('$1.50');
+    await screen.findByText('₹1.50');
 
     expect(await screen.findByText('Aria')).toBeTruthy();
     expect(screen.getByText('30s')).toBeTruthy();
     // Rate and amount are deliberately different values in the fixture so the
     // two columns cannot be confused for one another.
-    expect(screen.getByText('$0.30')).toBeTruthy();
+    expect(screen.getByText('₹0.30')).toBeTruthy();
     // The amount cell prefixes the sign, so match it as a whole.
-    expect(screen.getByText(/−\$0\.15/)).toBeTruthy();
+    expect(screen.getByText(/−₹0\.15/)).toBeTruthy();
   });
 
   it('shows the pending top-ups so a client knows what is outstanding', async () => {
@@ -94,7 +94,7 @@ describe('LocalBillingPage', () => {
       ],
     });
     render(<LocalBillingPage />);
-    await screen.findByText('$1.50');
+    await screen.findByText('₹1.50');
 
     expect(await screen.findByText(/Awaiting verification/)).toBeTruthy();
     expect(screen.getByText(/UPI-123/)).toBeTruthy();
@@ -123,9 +123,9 @@ describe('LocalBillingPage', () => {
       },
     });
     render(<LocalBillingPage />);
-    await screen.findByText('$1.50');
+    await screen.findByText('₹1.50');
 
-    const amount = screen.getByPlaceholderText('10.00');
+    const amount = screen.getByPlaceholderText('500.00');
     const setter = Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
       'value',
@@ -145,7 +145,7 @@ describe('LocalBillingPage', () => {
 
   it('does not render provider names or base rates', async () => {
     render(<LocalBillingPage />);
-    await screen.findByText('$1.50');
+    await screen.findByText('₹1.50');
 
     expect(document.body.textContent).not.toContain('elevenlabs');
     expect(document.body.textContent).not.toContain('base rate');
@@ -154,7 +154,7 @@ describe('LocalBillingPage', () => {
   it('shows an empty state when nothing has been used', async () => {
     getLedger.mockResolvedValue({ data: [] });
     render(<LocalBillingPage />);
-    await screen.findByText('$1.50');
+    await screen.findByText('₹1.50');
 
     expect(await screen.findByText('No charges yet.')).toBeTruthy();
   });

@@ -32,9 +32,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useBillingCurrency } from '@/context/AppConfigContext';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
 import { isAdminRole, useRole } from '@/lib/auth/roles';
+import { formatBillingMoney } from '@/lib/billingDisplay';
 
 interface WalletState {
   balance_usd: number;
@@ -76,15 +78,6 @@ interface InvoiceRow {
 
 const LEDGER_PAGE_SIZE = 25;
 
-function usd(value: number | null | undefined): string {
-  return (value ?? 0).toLocaleString(undefined, {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 4,
-  });
-}
-
 function when(value: string | null): string {
   if (!value) return '—';
   const parsed = new Date(value);
@@ -100,6 +93,9 @@ const KIND_LABELS: Record<string, string> = {
 export default function LocalBillingPage() {
   const { user, loading: authLoading } = useAuth();
   const { role } = useRole();
+  const billingCurrency = useBillingCurrency();
+  const money = (value: number | null | undefined) =>
+    formatBillingMoney(value, billingCurrency, 2, 4);
   const canRequestTopUp = !role || isAdminRole(role);
   const hasFetched = useRef(false);
 
@@ -201,7 +197,7 @@ export default function LocalBillingPage() {
             <CardDescription>Balance</CardDescription>
             <CardTitle className="flex items-center gap-2 text-3xl">
               <Wallet className="text-muted-foreground" />
-              {usd(balance)}
+              {money(balance)}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -215,7 +211,7 @@ export default function LocalBillingPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Total spent</CardDescription>
-            <CardTitle className="text-3xl">{usd(wallet?.spent_usd)}</CardTitle>
+            <CardTitle className="text-3xl">{money(wallet?.spent_usd)}</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-sm text-muted-foreground">Across every call so far.</p>
@@ -224,7 +220,7 @@ export default function LocalBillingPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Total credited</CardDescription>
-            <CardTitle className="text-3xl">{usd(wallet?.credited_usd)}</CardTitle>
+            <CardTitle className="text-3xl">{money(wallet?.credited_usd)}</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-sm text-muted-foreground">
@@ -241,11 +237,13 @@ export default function LocalBillingPage() {
         >
           <div className="grid gap-4 sm:grid-cols-4 sm:items-end">
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Amount (USD)</Label>
+              <Label className="text-xs text-muted-foreground">
+                Amount ({billingCurrency})
+              </Label>
               <Input
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="10.00"
+                placeholder={billingCurrency === 'INR' ? '500.00' : '10.00'}
                 inputMode="decimal"
               />
             </div>
@@ -286,7 +284,7 @@ export default function LocalBillingPage() {
                 .filter((row) => row.status === 'pending')
                 .map((row) => (
                   <p key={row.id} className="text-sm text-muted-foreground">
-                    {usd(row.amount_usd)} by {row.method.toUpperCase()}
+                    {money(row.amount_usd)} by {row.method.toUpperCase()}
                     {row.reference ? ` · ref ${row.reference}` : ''} · requested{' '}
                     {when(row.created_at)}
                   </p>
@@ -348,12 +346,12 @@ export default function LocalBillingPage() {
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     {row.price_per_minute_usd > 0
-                      ? usd(row.price_per_minute_usd)
+                      ? money(row.price_per_minute_usd)
                       : '—'}
                   </TableCell>
                   <TableCell className="text-right font-medium">
                     {row.kind === 'call' ? '−' : '+'}
-                    {usd(Math.abs(row.amount_usd))}
+                    {money(Math.abs(row.amount_usd))}
                   </TableCell>
                 </TableRow>
               ))}
@@ -391,7 +389,7 @@ export default function LocalBillingPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right font-medium">
-                    {usd(row.total_usd)}
+                    {money(row.total_usd)}
                   </TableCell>
                 </TableRow>
               ))}
