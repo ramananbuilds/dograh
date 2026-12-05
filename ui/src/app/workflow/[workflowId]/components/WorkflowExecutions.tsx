@@ -7,6 +7,7 @@ import { getWorkflowRunsApiV1WorkflowWorkflowIdRunsGet } from "@/client/sdk.gen"
 import { WorkflowRunResponseSchema } from "@/client/types.gen";
 import { PageShell } from "@/components/layout/PageShell";
 import { WorkflowRunsTable } from "@/components/workflow-runs";
+import { useEditorBasePath } from '@/context/useEditorBasePath';
 import { useDispositionCodes } from "@/hooks/useDispositionCodes";
 import { useAuth } from '@/lib/auth';
 import { withDispositionCodeOptions } from "@/lib/filterAttributes";
@@ -20,6 +21,7 @@ interface WorkflowExecutionsProps {
 
 export function WorkflowExecutions({ workflowId, searchParams }: WorkflowExecutionsProps) {
     const router = useRouter();
+    const basePath = useEditorBasePath();
     const [workflowRuns, setWorkflowRuns] = useState<WorkflowRunResponseSchema[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -125,8 +127,8 @@ export function WorkflowExecutions({ workflowId, searchParams }: WorkflowExecuti
             params.set('sort_order', sortOrderParam || 'desc');
         }
 
-        router.push(`/workflow/${workflowId}/runs?${params.toString()}`, { scroll: false });
-    }, [router, workflowId]);
+        router.push(`${basePath}/${workflowId}/runs?${params.toString()}`, { scroll: false });
+    }, [router, workflowId, basePath]);
 
     useEffect(() => {
         fetchWorkflowRuns(currentPage, appliedFilters, sortBy, sortOrder);
@@ -201,6 +203,10 @@ export function WorkflowExecutions({ workflowId, searchParams }: WorkflowExecuti
                 onSort={handleSort}
                 workflowId={workflowId}
                 onReload={handleReload}
+                // Keep run links on whichever shell is hosting this table. The
+                // client portal mounts it under /client/agents, where the run
+                // detail route lives; the operator's default is unchanged.
+                runBasePath={basePath}
             />
         </PageShell>
     );

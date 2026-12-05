@@ -50,6 +50,13 @@ export interface WorkflowRunsTableProps {
 
     // Navigation & Actions
     workflowId: number;
+    /**
+     * Route prefix for the run detail links. Defaults to `/workflow` so the
+     * operator's behaviour is unchanged; the client portal passes
+     * `/client/agents` so a run opens inside the portal rather than the
+     * operator shell.
+     */
+    runBasePath?: string;
 
     // Reload
     onReload?: () => void;
@@ -86,6 +93,7 @@ export function WorkflowRunsTable({
     showFilters = true,
     showAgentVersion = false,
     emptyMessage = "No workflow runs found",
+    runBasePath = '/workflow',
 }: WorkflowRunsTableProps) {
     const [selectedRowId, setSelectedRowId] = useState<number | null>(null);
     const organizationTimezone = useOrganizationTimezone();
@@ -94,7 +102,7 @@ export function WorkflowRunsTable({
     const mediaPreview = MediaPreviewDialog();
 
     const handleRowClick = (run: WorkflowRunResponseSchema) => {
-        window.open(`/workflow/${run.workflow_id}/run/${run.id}`, '_blank');
+        window.open(`${runBasePath}/${run.workflow_id}/run/${run.id}`, '_blank');
     };
 
     return (

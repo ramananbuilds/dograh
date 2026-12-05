@@ -1,11 +1,12 @@
 "use client";
 
 import { format } from "date-fns";
-import { BookA, Brain, CalendarIcon, Clipboard, Download, ExternalLink, FileDown, Fingerprint, Loader2, Pause, PhoneOff, Play, Plus, Rocket, Settings, Trash2Icon, Upload, Variable, X } from "lucide-react";
+import { BookA, Brain, CalendarIcon, Clipboard, Download, ExternalLink, FileDown, Fingerprint, KeyRound, Loader2, Pause, PhoneOff, Play, Plus, Rocket, Settings, Trash2Icon, Upload, Variable, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
+    createAgentStreamToken,
     downloadWorkflowReportApiV1WorkflowWorkflowIdReportGet,
     getAmbientNoiseUploadUrlApiV1WorkflowAmbientNoiseUploadUrlPost,
 } from "@/client/sdk.gen";
@@ -1351,12 +1352,50 @@ function VoicemailSection({
 // ---------------------------------------------------------------------------
 
 function AgentUuidSection({ workflowUuid }: { workflowUuid: string }) {
+    const [minting, setMinting] = useState(false);
+    const [signedUrl, setSignedUrl] = useState<{
+        pathTemplate: string;
+        expiresAt: number;
+    } | null>(null);
+
     const handleCopy = async () => {
         try {
             await copyTextToClipboard(workflowUuid);
             toast.success("Agent UUID copied");
         } catch {
             toast.error("Failed to copy Agent UUID");
+        }
+    };
+
+    const handleGenerateStreamUrl = async () => {
+        setMinting(true);
+        try {
+            const response = await createAgentStreamToken({
+                path: { workflow_uuid: workflowUuid },
+            });
+            if (response.error || !response.data) {
+                toast.error("Failed to generate signed stream URL");
+                return;
+            }
+            setSignedUrl({
+                pathTemplate: response.data.path_template,
+                expiresAt: response.data.expires_at,
+            });
+            toast.success("Signed stream URL generated (previous URLs rotated)");
+        } catch {
+            toast.error("Failed to generate signed stream URL");
+        } finally {
+            setMinting(false);
+        }
+    };
+
+    const handleCopySignedUrl = async () => {
+        if (!signedUrl) return;
+        try {
+            await copyTextToClipboard(signedUrl.pathTemplate);
+            toast.success("Signed stream URL copied");
+        } catch {
+            toast.error("Failed to copy signed stream URL");
         }
     };
 
@@ -1372,7 +1411,7 @@ function AgentUuidSection({ workflowUuid }: { workflowUuid: string }) {
                     other integrations where a numeric workflow ID isn&apos;t portable.
                 </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3">
                 <button
                     type="button"
                     onClick={handleCopy}
@@ -1382,11 +1421,43 @@ function AgentUuidSection({ workflowUuid }: { workflowUuid: string }) {
                     <code className="flex-1 truncate">{workflowUuid}</code>
                     <Clipboard className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
                 </button>
+                {signedUrl && (
+                    <div className="space-y-1.5 rounded-md border bg-muted/10 p-2.5">
+                        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                            <span>Signed stream URL (replace {"{provider_name}"})</span>
+                            <span>
+                                Expires {new Date(signedUrl.expiresAt * 1000).toLocaleString()}
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={handleCopySignedUrl}
+                            title="Click to copy signed URL"
+                            className="group flex w-full items-center gap-2 rounded-md border bg-background p-2 text-left font-mono text-xs transition-colors hover:bg-muted/40"
+                        >
+                            <code className="flex-1 truncate">{signedUrl.pathTemplate}</code>
+                            <Clipboard className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+                        </button>
+                    </div>
+                )}
             </CardContent>
-            <CardFooter className="border-t pt-6">
+            <CardFooter className="flex flex-wrap gap-2 border-t pt-6">
                 <Button variant="outline" size="sm" onClick={handleCopy}>
                     <Clipboard className="h-3.5 w-3.5 mr-2" />
                     Copy UUID
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleGenerateStreamUrl}
+                    disabled={minting}
+                >
+                    {minting ? (
+                        <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                    ) : (
+                        <KeyRound className="h-3.5 w-3.5 mr-2" />
+                    )}
+                    {signedUrl ? "Rotate Stream URL" : "Generate Signed Stream URL"}
                 </Button>
             </CardFooter>
         </Card>

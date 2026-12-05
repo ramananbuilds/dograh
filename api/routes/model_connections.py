@@ -20,7 +20,10 @@ from api.schemas.model_connections import (
     ProviderConnectionUpdate,
     merge_provider_credentials,
 )
-from api.services.auth.depends import get_user_with_selected_organization
+from api.services.auth.depends import (
+    get_user_with_selected_organization,
+    require_org_admin,
+)
 from api.services.configuration.model_connections import (
     connection_provider,
     model_connection_catalog,
@@ -97,7 +100,13 @@ async def _write(operation):
 
 
 @router.get("/catalog", operation_id="get_model_connection_catalog")
-async def get_catalog(user: UserModel = Auth) -> dict:
+async def get_catalog(user: UserModel = Depends(require_org_admin)) -> dict:
+    """Enumerate every provider and its credential fields.
+
+    Operator-only: the catalog names providers the platform has not configured
+    for this tenant and the credential fields each one needs, which is exactly
+    the map a client must not get (CLIENT-PORTAL-GAP-ANALYSIS.md §5).
+    """
     return model_connection_catalog()
 
 

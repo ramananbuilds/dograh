@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { getServerBackendUrl } from "@/lib/apiClient";
 import { getStackConfig } from "@/lib/auth/config";
-import { isSecureRequest } from "@/lib/auth/cookies";
+import {
+    isSecureRequest,
+    OSS_TOKEN_COOKIE,
+    OSS_USER_COOKIE,
+    sessionCookieOptions,
+} from "@/lib/auth/cookies";
 
 /**
  * Helper route that receives a Stack refresh token via query parameters, wipes
@@ -99,13 +105,6 @@ export async function GET(request: NextRequest) {
         return new Response("Missing refresh_token", { status: 400 });
     }
 
-    // The project id comes from the backend at runtime, so no inlined
-    // NEXT_PUBLIC_* is needed.
-    const stackConfig = await getStackConfig();
-    if (!stackConfig) {
-        return new Response("Stack auth is not configured", { status: 400 });
-    }
-
     const fallbackRedirectUrl = new URL("/workflow/create", request.url);
     let redirectUrl = fallbackRedirectUrl.toString();
     try {
@@ -115,6 +114,43 @@ export async function GET(request: NextRequest) {
         }
     } catch {
         // Malformed redirect_path (e.g. "https://") — keep the fallback.
+    }
+
+    // The project id comes from the backend at runtime, so no inlined
+    // NEXT_PUBLIC_* is needed. When Stack is not configured, this is a local
+    // (OSS) deployment: validate the impersonated JWT via /auth/me and set the
+    // OSS session cookies.
+    const stackConfig = await getStackConfig();
+    if (!stackConfig) {
+        try {
+            const backendUrl = getServerBackendUrl();
+            const meRes = await fetch(`${backendUrl}/api/v1/auth/me`, {
+                headers: { Authorization: `Bearer ${refreshToken}` },
+                cache: "no-store",
+            });
+            if (!meRes.ok) {
+                return new Response("Invalid impersonation token", { status: 401 });
+            }
+            const user = await meRes.json();
+            // Send the impersonated user to /after-sign-in so they land on
+            // the portal matching their own role (/client vs /workflow).
+            const targetUrl =
+                searchParams.has("redirect_path") &&
+                searchParams.get("redirect_path") !== "/workflow"
+                    ? redirectUrl
+                    : new URL("/after-sign-in", request.url).toString();
+            const localResponse = NextResponse.redirect(targetUrl);
+            const cookieOpts = sessionCookieOptions(request, 60 * 60 * 24 * 30);
+            localResponse.cookies.set(OSS_TOKEN_COOKIE, refreshToken, cookieOpts);
+            localResponse.cookies.set(
+                OSS_USER_COOKIE,
+                JSON.stringify({ ...user, provider: "local" }),
+                cookieOpts,
+            );
+            return localResponse;
+        } catch {
+            return new Response("Stack auth is not configured", { status: 400 });
+        }
     }
 
     const response = NextResponse.redirect(redirectUrl);

@@ -1,4 +1,4 @@
-from typing import List
+from typing import Annotated, List
 
 from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
@@ -10,16 +10,23 @@ from api.schemas.service_key import (
     CreateServiceKeyResponse,
     ServiceKeyResponse,
 )
-from api.services.auth.depends import get_service_key_user, get_user
+from api.services.auth.depends import (
+    get_service_key_user,
+    require_org_admin,
+)
 from api.services.mps_service_key_client import mps_service_key_client
 
 router = APIRouter()
 
+# Service keys are key material: operator-only. ``get_service_key_user`` (the
+# create path) keeps its own account-verification logic and is gated here.
+OrgAdmin = Annotated[UserModel, Depends(require_org_admin)]
+
 
 @router.get("/user/service-keys", response_model=List[ServiceKeyResponse])
 async def get_service_keys(
+    user: OrgAdmin,
     include_archived: bool = False,
-    user: UserModel = Depends(get_user),
 ):
     """Get all service keys for the user's organization."""
     try:
@@ -49,6 +56,7 @@ async def get_service_keys(
 
 @router.post("/user/service-keys", response_model=CreateServiceKeyResponse)
 async def create_service_key(
+    _: OrgAdmin,  # operator-only gate; value unused
     request: CreateServiceKeyRequest,
     user: UserModel = Depends(get_service_key_user),
 ):
@@ -76,7 +84,7 @@ async def create_service_key(
 @router.delete("/user/service-keys/{service_key_id}")
 async def archive_service_key(
     service_key_id: str,  # Changed from int to str since MPS uses string IDs
-    user: UserModel = Depends(get_user),
+    user: OrgAdmin,
 ):
     """Archive a service key."""
     try:
@@ -117,7 +125,7 @@ async def archive_service_key(
 @router.put("/user/service-keys/{service_key_id}/reactivate")
 async def reactivate_service_key(
     service_key_id: str,  # Changed from int to str since MPS uses string IDs
-    user: UserModel = Depends(get_user),  # Kept for consistency but not used
+    user: OrgAdmin,  # Kept for consistency but not used
 ):
     """
     Reactivate an archived service key.

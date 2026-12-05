@@ -1,0 +1,350 @@
+"""One-click organization provisioning (client portal, Phase 2).
+
+A self-serve org is inert: it can sign in, browse the catalog and build agents,
+but no billable path runs until an operator provisions it. Provisioning is what
+turns a fresh org into a paying one, and it is deliberately a single explicit
+operator action rather than something that happens on first request — the
+platform's provider accounts are the scarce resource, and a signup endpoint that
+silently handed them out would be an abuse vector.
+
+What provisioning does, in order:
+
+1. Materialise the platform's provider connection into the org (a normal
+   org-scoped ``provider_connections`` row — see
+   ``api/services/configuration/platform_connections.py`` for why it is copied
+   rather than referenced).
+2. Point the org's default model configuration at it.
+3. Run the existing managed-services bootstrap for SIP connectivity.
+4. Record ``provisioned`` (or ``failed`` with the reason).
+
+Every step is idempotent: re-provisioning an already-provisioned org is a
+no-op that returns the existing state, so a retried click cannot double-create
+connections.
+"""
+
+from typing import Any
+
+from loguru import logger
+from sqlalchemy import select
+
+from api.db import db_client
+from api.db.models import OrganizationModel, OrganizationProvisioningModel
+from api.db.organization_provisioning_client import (
+    STATUS_FAILED,
+    STATUS_PROVISIONED,
+)
+from api.services.configuration.defaults import DEFAULT_SERVICE_PROVIDERS
+from api.services.configuration.platform_connections import (
+    available_platform_providers,
+    materialize_or_reuse_org_connection,
+)
+from api.services.configuration.registry import (
+    ServiceType,
+    get_service_configuration,
+)
+from api.services.organization_bootstrap import ensure_organization_bootstrapped
+
+DEFAULT_CONFIGURATION_NAME = "Platform default"
+
+
+class ProvisioningError(RuntimeError):
+    """Provisioning could not complete; the message is operator-facing."""
+
+    def __init__(self, message: str, *, status_code: int = 409):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+async def is_organization_provisioned(organization_id: int) -> bool:
+    """Whether ``organization_id`` may run billable work.
+
+    Read on the hot path (every run authorization), so it is a single indexed
+    lookup and never raises: a database hiccup must not be reported to the user
+    as "not provisioned", which would be a lie and would block a paying
+    customer. On failure it returns ``True`` and lets the rest of the quota
+    gate — which does fail closed — make the decision.
+
+    **Only an explicit provisioning record can deny.** An organisation with no
+    row at all predates the client portal (or is a plain self-hosted install
+    that will never be provisioned), and treating "no row" as "pending" would
+    block every existing deployment the moment this shipped. So the gate is
+    opt-in: no record means allowed, ``pending``/``failed`` means blocked, and
+    only ``provisioned`` is an explicit yes.
+    """
+    try:
+        return await db_client.is_provisioning_gated(organization_id)
+    except Exception:
+        logger.opt(exception=True).warning(
+            "Failed to read provisioning state for organization {}; allowing the "
+            "run to reach the remaining quota checks",
+            organization_id,
+        )
+        return True
+
+
+async def provisioning_status(organization_id: int) -> dict[str, Any]:
+    """Provisioning state of one organization, for the admin UI."""
+    status = await db_client.get_provisioning_status(organization_id)
+    row = await db_client.get_organization_provisioning(organization_id)
+    return {
+        "organization_id": organization_id,
+        "status": status,
+        "detail": row.detail if row else None,
+        "provisioned_at": (
+            row.provisioned_at.isoformat() if row and row.provisioned_at else None
+        ),
+        "available_providers": await available_platform_providers(),
+    }
+
+
+def _provider_role_count(provider: str) -> int:
+    return sum(
+        1
+        for role_name in ("llm", "stt", "tts", "embeddings")
+        if get_service_configuration(ServiceType[role_name.upper()], provider)
+        is not None
+    )
+
+
+def _build_multi_provider_spec(
+    materialized: list[tuple[str, str]],
+) -> dict[str, Any]:
+    """Build a pipeline spec assigning each service role to a supporting provider.
+
+    ``materialized`` is a list of ``(provider, connection_uuid)`` pairs. For each
+    role (``llm``, ``stt``, ``tts``, ``embeddings``), prefers:
+    1. ``DEFAULT_SERVICE_PROVIDERS[role]`` if provisioned;
+    2. the most specialised supporting provider (fewest supported roles, so e.g.
+       ``deepgram`` wins STT and ``cartesia`` wins TTS over multi-role ``openai``);
+    3. the primary connection if no provisioned provider covers that role.
+    """
+    primary_uuid = materialized[0][1]
+    by_provider = dict(materialized)
+    spec: dict[str, Any] = {"version": 3, "mode": "pipeline"}
+    for role in ("llm", "stt", "tts", "embeddings"):
+        service_type = ServiceType[role.upper()]
+        default_provider = DEFAULT_SERVICE_PROVIDERS.get(role)
+        default_id = (
+            default_provider.value
+            if hasattr(default_provider, "value")
+            else str(default_provider)
+        )
+        if default_id in by_provider and (
+            get_service_configuration(service_type, default_id) is not None
+        ):
+            chosen_uuid = by_provider[default_id]
+        else:
+            candidates = [
+                (provider, uuid)
+                for provider, uuid in materialized
+                if get_service_configuration(service_type, provider) is not None
+            ]
+            if candidates:
+                candidates.sort(key=lambda item: _provider_role_count(item[0]))
+                chosen_uuid = candidates[0][1]
+            else:
+                chosen_uuid = primary_uuid
+        spec[role] = {"provider_connection_uuid": str(chosen_uuid), "settings": {}}
+    return spec
+
+
+async def _upsert_default_configuration(
+    organization_id: int, spec: dict[str, Any]
+) -> None:
+    existing = await db_client.list_named_model_configurations(
+        organization_id, active_only=False
+    )
+    match = next(
+        (row for row in existing if row.name == DEFAULT_CONFIGURATION_NAME),
+        None,
+    )
+    if match is None:
+        created = await db_client.create_named_model_configuration(
+            organization_id,
+            name=DEFAULT_CONFIGURATION_NAME,
+            configuration=spec,
+        )
+        config_uuid = created.uuid
+    else:
+        if getattr(match, "archived_at", None) is not None:
+            await db_client.restore_named_model_configuration(
+                organization_id, match.uuid
+            )
+        await db_client.update_named_model_configuration(
+            organization_id,
+            match.uuid,
+            changes={"configuration": spec},
+        )
+        config_uuid = match.uuid
+    await db_client.set_default_named_model_configuration(organization_id, config_uuid)
+
+
+async def provision_organization(
+    organization_id: int,
+    *,
+    provisioned_by: int | None = None,
+    provider: str | None = None,
+    force: bool = False,
+) -> dict[str, Any]:
+    """Provision one organization. Idempotent unless ``force``.
+
+    When ``provider`` is omitted, every active platform connection with
+    credentials is materialized into the organization and mapped by capability
+    (``llm``, ``stt``, ``tts``, ``embeddings``) into the default model
+    configuration. When ``provider`` is supplied, only that provider is used.
+    """
+    existing = await db_client.get_provisioning_status(organization_id)
+    if existing == STATUS_PROVISIONED and not force:
+        return await provisioning_status(organization_id)
+
+    active_connections = await db_client.list_platform_provider_connections(
+        active_only=True
+    )
+    if not active_connections:
+        await db_client.record_provisioning_failed(
+            organization_id,
+            detail=(
+                "The platform has no active provider connection. Add one under "
+                "Platform providers, then retry."
+            ),
+        )
+        raise ProvisioningError("No active platform provider connection is configured.")
+
+    if provider is not None:
+        sources = [row for row in active_connections if row.provider == provider]
+        if not sources:
+            await db_client.record_provisioning_failed(
+                organization_id,
+                detail=f"Platform has no active connection for provider {provider!r}.",
+            )
+            raise ProvisioningError(
+                f"Platform has no active connection for provider {provider!r}."
+            )
+        sources = [sources[0]]
+    else:
+        # One connection per distinct provider (lowest id wins), matching
+        # resolve_platform_connection's ordering.
+        seen_providers: set[str] = set()
+        sources = []
+        for row in active_connections:
+            if row.provider in seen_providers:
+                continue
+            seen_providers.add(row.provider)
+            sources.append(row)
+
+    valid_sources = [row for row in sources if dict(row.credentials or {})]
+    if not valid_sources:
+        first = sources[0]
+        await db_client.record_provisioning_failed(
+            organization_id,
+            detail=(
+                f"Platform connection {first.name!r} has no credentials. "
+                "Edit it under Platform providers, then retry."
+            ),
+        )
+        raise ProvisioningError(
+            f"Platform connection {first.name!r} has no credentials."
+        )
+
+    try:
+        materialized: list[tuple[str, str]] = []
+        for source in valid_sources:
+            conn_uuid = await materialize_or_reuse_org_connection(
+                organization_id, source, force=force
+            )
+            materialized.append((source.provider, conn_uuid))
+        spec = _build_multi_provider_spec(materialized)
+        await _upsert_default_configuration(organization_id, spec)
+    except Exception as exc:  # noqa: BLE001 - reported to the operator
+        logger.opt(exception=True).warning(
+            "Failed to write default model configuration for org {}",
+            organization_id,
+        )
+        await db_client.record_provisioning_failed(
+            organization_id, detail=f"Model configuration failed: {exc}"
+        )
+        raise ProvisioningError(
+            f"Could not write the organization's model configuration: {exc}"
+        ) from None
+
+    # SIP connectivity is best effort inside the bootstrap and never raises; a
+    # telephony outage must not leave the org unable to run.
+    sip_ok = await ensure_organization_bootstrapped(
+        organization_id,
+        created_by=str(provisioned_by) if provisioned_by is not None else "platform",
+    )
+
+    # The wallet is created with the signup grant, once, at provisioning time.
+    # Idempotent: a re-provision returns the existing wallet untouched, so a
+    # forced retry cannot grant twice.
+    from api.services.billing.wallet import ensure_wallet
+
+    await ensure_wallet(organization_id)
+
+    summary_parts = [f"{src.provider} ({src.name})" for src in valid_sources]
+    detail = f"Providers: {', '.join(summary_parts)}"
+    if not sip_ok:
+        detail = f"{detail}; managed SIP connectivity is still pending"
+
+    await db_client.record_provisioned(
+        organization_id,
+        detail=detail,
+        provisioned_by=provisioned_by,
+    )
+    return await provisioning_status(organization_id)
+
+
+async def list_pending_provisioning() -> list[dict[str, Any]]:
+    """Organizations awaiting provisioning, newest first.
+
+    An organization with no ``organization_provisioning`` row is pending (see
+    the client docstring), so the pending list is "every org minus the
+    provisioned ones" — which is exactly what an operator needs to see after a
+    self-serve signup.
+    """
+    async with db_client.async_session() as session:
+        provisioned = set(
+            (
+                await session.execute(
+                    select(OrganizationProvisioningModel.organization_id).where(
+                        OrganizationProvisioningModel.status == STATUS_PROVISIONED
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        orgs = (
+            (
+                await session.execute(
+                    select(OrganizationModel).order_by(OrganizationModel.id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+    rows: list[dict[str, Any]] = []
+    for org in orgs:
+        if org.id in provisioned:
+            continue
+        rows.append(
+            {
+                "organization_id": org.id,
+                "provider_id": org.provider_id,
+                "created_at": org.created_at.isoformat() if org.created_at else None,
+                "status": "pending",
+            }
+        )
+    rows.reverse()
+    return rows
+
+
+__all__ = [
+    "DEFAULT_CONFIGURATION_NAME",
+    "ProvisioningError",
+    "STATUS_FAILED",
+    "list_pending_provisioning",
+    "provision_organization",
+    "provisioning_status",
+]

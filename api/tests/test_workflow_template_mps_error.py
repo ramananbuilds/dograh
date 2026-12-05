@@ -8,18 +8,23 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from api.routes.workflow import router
-from api.services.auth.depends import get_user
+from api.services.auth.depends import get_user, require_org_writer
 
 
 def _make_test_app() -> FastAPI:
     """Create a test app with the workflow router and mocked auth."""
     app = FastAPI()
     app.include_router(router)
-    app.dependency_overrides[get_user] = lambda: SimpleNamespace(
-        id=1,
-        provider_id="provider-1",
-        selected_organization_id=11,
-    )
+
+    def _user_stub():
+        return SimpleNamespace(
+            id=1,
+            provider_id="provider-1",
+            selected_organization_id=11,
+        )
+
+    app.dependency_overrides[get_user] = _user_stub
+    app.dependency_overrides[require_org_writer] = _user_stub
     return app
 
 
