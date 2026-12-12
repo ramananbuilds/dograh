@@ -18,11 +18,13 @@ from api.services.configuration.platform_connections import (
 )
 from api.services.organization_provisioning import (
     ProvisioningError,
+    configure_org_provider_connection,
     is_organization_provisioned,
     list_pending_provisioning,
     list_provisioning_overview,
     provision_organization,
     provisioning_status,
+    remove_org_provider_connection,
 )
 
 
@@ -318,5 +320,73 @@ async def test_overview_lists_configured_providers_without_secrets_and_blocks_ba
     with pytest.raises(ProvisioningError) as excinfo:
         await provision_organization(
             operator_org.id, provisioned_by=user.id, force=True
+        )
+    assert excinfo.value.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_provision_specific_connection_uuids_and_configure_remove_org_provider(
+    db_session, monkeypatch
+):
+    user, org = await _make_org(db_session, "per-org-custom")
+    p1 = await db_session.create_platform_provider_connection(
+        name="ElevenLabs Pool",
+        provider="elevenlabs",
+        credentials={"api_key": "el-pool-secret"},
+    )
+    p2 = await db_session.create_platform_provider_connection(
+        name="ElevenLabs Dedicated",
+        provider="elevenlabs",
+        credentials={"api_key": "el-dedicated-secret"},
+    )
+
+    result = await provision_organization(
+        org.id,
+        provisioned_by=user.id,
+        connection_uuids=[str(p2.uuid)],
+    )
+    assert result["status"] == "provisioned"
+    org_conns = await db_session.list_provider_connections(org.id, active_only=True)
+    assert [conn.name for conn in org_conns] == ["ElevenLabs Dedicated"]
+    assert org_conns[0].credentials == {"api_key": "el-dedicated-secret"}
+    assert p1.uuid != p2.uuid
+
+    async def _no_op_validate(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(
+        "api.services.organization_provisioning.validate_provider_connection_credentials",
+        _no_op_validate,
+    )
+
+    configured = await configure_org_provider_connection(
+        org.id,
+        name="Org Direct OpenAI",
+        provider="openai",
+        credentials={"api_key": "org-only-openai-key"},
+        connection_settings={},
+        provisioned_by=user.id,
+    )
+    assert configured["connection"]["name"] == "Org Direct OpenAI"
+    assert configured["connection"]["provider"] == "openai"
+
+    # Org-direct provider must NOT enter platform_provider_connections.
+    plat_openai = await db_session.list_platform_provider_connections(
+        provider="openai", active_only=False
+    )
+    assert plat_openai == []
+
+    # Removing one of the two active connections succeeds and keeps the org provisioned.
+    after_remove = await remove_org_provider_connection(
+        org.id, str(org_conns[0].uuid), updated_by=user.id
+    )
+    assert after_remove["status"] == "provisioned"
+    remaining = await db_session.list_provider_connections(org.id, active_only=True)
+    assert [c.name for c in remaining] == ["Org Direct OpenAI"]
+
+    # Removing the sole remaining connection in a provisioned org is rejected.
+    with pytest.raises(ProvisioningError) as excinfo:
+        await remove_org_provider_connection(
+            org.id, str(remaining[0].uuid), updated_by=user.id
         )
     assert excinfo.value.status_code == 409

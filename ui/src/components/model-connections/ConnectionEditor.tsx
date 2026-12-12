@@ -27,10 +27,17 @@ function forService(providers: Record<string, ProviderCatalogEntry>, catalog: Mo
     }));
 }
 
-export function ConnectionEditor({ catalog, connection, onSaved, providerKeys, role, embedded = false }: {
+export function ConnectionEditor({ catalog, connection, onSaved, onSave, providerKeys, role, embedded = false }: {
     catalog: ModelConnectionCatalog;
     connection?: ProviderConnection;
     onSaved: (uuid: string, connection: ProviderConnection) => Promise<void>;
+    /** Custom persistence handler (e.g. operator provisioning a specific client org). */
+    onSave?: (payload: {
+        name: string;
+        provider: string;
+        credentials: Record<string, unknown>;
+        connection_settings: Record<string, unknown>;
+    }) => Promise<ProviderConnection>;
     /** Offer only these providers. */
     providerKeys?: string[];
     /** Require what this service needs, so the new connection can be used for it at once. */
@@ -69,14 +76,20 @@ export function ConnectionEditor({ catalog, connection, onSaved, providerKeys, r
             // Ignore unfilled extra credential rows.
             const normalizedCredentials = Object.fromEntries(Object.entries(credentials).map(([key, value]) => [key, Array.isArray(value) ? value.map(item => typeof item === "string" ? item.trim() : item).filter(Boolean) : value]));
             const body = { name: name.trim(), connection_settings: settings, credentials: normalizedCredentials };
-            const result = connection
-                ? await updateProviderConnection({ path: { connection_uuid: connection.uuid }, body: { ...body, revision: connection.revision } })
-                : await createProviderConnection({ body: { ...body, provider } });
-            if (result.error) throw new Error(detailFromError(result.error, "Failed to save provider connection"));
-            if (!result.data) throw new Error("Failed to save provider connection");
-            clearVoiceCache(result.data.uuid);
-            clearVoiceInfoCache(result.data.uuid);
-            await onSaved(result.data.uuid, result.data);
+            let savedConnection: ProviderConnection;
+            if (onSave) {
+                savedConnection = await onSave({ ...body, provider });
+            } else {
+                const result = connection
+                    ? await updateProviderConnection({ path: { connection_uuid: connection.uuid }, body: { ...body, revision: connection.revision } })
+                    : await createProviderConnection({ body: { ...body, provider } });
+                if (result.error) throw new Error(detailFromError(result.error, "Failed to save provider connection"));
+                if (!result.data) throw new Error("Failed to save provider connection");
+                savedConnection = result.data;
+            }
+            clearVoiceCache(savedConnection.uuid);
+            clearVoiceInfoCache(savedConnection.uuid);
+            await onSaved(savedConnection.uuid, savedConnection);
         } catch (cause) { setError(cause instanceof Error ? cause.message : "Failed to save provider connection"); }
         finally { setSaving(false); }
     }}>

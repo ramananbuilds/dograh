@@ -142,4 +142,89 @@ describe('ProvisioningPage', () => {
       body: { organization_id: 2, force: true },
     });
   });
+
+  it('assigns exact selected platform connections and opens the custom provider dialog', async () => {
+    clientGet.mockImplementation(async ({ url }: { url: string }) => {
+      if (url === '/api/v1/platform/provisioning/organizations') {
+        return {
+          data: {
+            available_providers: ['dograh', 'elevenlabs'],
+            available_connections: [
+              {
+                uuid: 'plat-dograh',
+                name: 'Dograh Pool',
+                provider: 'dograh',
+                is_active: true,
+                configured_credentials: ['api_key'],
+              },
+              {
+                uuid: 'plat-el',
+                name: 'ElevenLabs Enterprise',
+                provider: 'elevenlabs',
+                is_active: true,
+                configured_credentials: ['api_key'],
+              },
+            ],
+            organizations: [
+              {
+                organization_id: 4,
+                provider_id: 'org_client_4',
+                created_at: '2026-12-01T10:00:00Z',
+                status: 'pending',
+                detail: null,
+                provisioned_at: null,
+                is_backfilled: false,
+                configured_providers: [],
+                available_providers: ['dograh', 'elevenlabs'],
+              },
+            ],
+          },
+          error: null,
+        };
+      }
+      if (url === '/api/v1/platform/provider-catalog') {
+        return {
+          data: {
+            services: {
+              tts: {
+                elevenlabs: {
+                  title: 'ElevenLabs',
+                  credential_fields: { api_key: { title: 'API key', type: 'string' } },
+                  credential_required: ['api_key'],
+                  connection_fields: {},
+                  settings_schema: { properties: {} },
+                },
+              },
+            },
+          },
+          error: null,
+        };
+      }
+      return { data: null, error: null };
+    });
+    provisionOrg.mockResolvedValue({
+      data: { organization_id: 4, status: 'provisioned' },
+    });
+
+    render(<ProvisioningPage />);
+
+    const checkbox = await screen.findByRole('checkbox', {
+      name: 'ElevenLabs Enterprise (elevenlabs)',
+    });
+    fireEvent.click(checkbox);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Provision (1 selected)' }),
+    );
+    await waitFor(() => expect(provisionOrg).toHaveBeenCalledOnce());
+    expect(provisionOrg.mock.calls[0][0]).toEqual({
+      path: { organization_id: 4 },
+      body: { organization_id: 4, connection_uuids: ['plat-el'] },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Configure provider' }));
+    expect(
+      await screen.findByText('Configure provider for Organization 4'),
+    ).toBeTruthy();
+  });
 });

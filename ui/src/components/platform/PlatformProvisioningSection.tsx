@@ -85,18 +85,29 @@ export function PlatformProvisioningSection() {
 
   const providers = catalog?.services ? connectionProviders(catalog) : {};
   const activeOrgConnections = orgConnections.filter((conn) => conn.is_active);
-  const platformByProvider = new Map<string, PlatformConnection>();
-  for (const conn of platformConnections) {
-    const key = conn.provider.toLowerCase();
-    if (!platformByProvider.has(key)) {
-      platformByProvider.set(key, conn);
-    }
-  }
-  const activeOrgProviders = new Set(
-    activeOrgConnections.map((conn) => conn.provider.toLowerCase()),
+
+  const matchForOrgConnection = (
+    conn: (typeof activeOrgConnections)[number],
+  ): PlatformConnection | undefined => {
+    const providerKey = conn.provider.toLowerCase();
+    return (
+      platformConnections.find(
+        (pc) => pc.connection_settings?.source_org_connection_uuid === conn.uuid,
+      ) ??
+      platformConnections.find(
+        (pc) =>
+          pc.provider.toLowerCase() === providerKey && pc.name === conn.name,
+      )
+    );
+  };
+
+  const matchedPlatformUuids = new Set(
+    activeOrgConnections
+      .map((conn) => matchForOrgConnection(conn)?.uuid)
+      .filter((uid): uid is string => Boolean(uid)),
   );
   const orphanPlatformConnections = platformConnections.filter(
-    (conn) => !activeOrgProviders.has(conn.provider.toLowerCase()),
+    (conn) => !matchedPlatformUuids.has(conn.uuid),
   );
 
   const handleRefreshAll = async () => {
@@ -213,7 +224,7 @@ export function PlatformProvisioningSection() {
       ) : (
         <div className="space-y-4">
           {activeOrgConnections.map((conn) => {
-            const match = platformByProvider.get(conn.provider.toLowerCase());
+            const match = matchForOrgConnection(conn);
             const entry = providers[conn.provider];
             const isEnabled = Boolean(match?.is_active);
             const busy =

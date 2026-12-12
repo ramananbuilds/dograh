@@ -126,12 +126,30 @@ async def resolve_agent_builder_connection() -> PlatformProviderConnectionModel 
         rows = await db_client.list_platform_provider_connections(
             provider=AGENT_BUILDER_PROVIDER, active_only=True
         )
-    except Exception:
+    except Exception:  # noqa: BLE001 - falls back cleanly to env/MPS
         logger.opt(exception=True).warning(
             "Could not load platform agent_builder config; falling back to env/MPS"
         )
         return None
     return rows[0] if rows else None
+
+
+def _client_connection_settings(settings: dict[str, Any] | None) -> dict[str, Any]:
+    return {
+        key: value
+        for key, value in dict(settings or {}).items()
+        if key != "source_org_connection_uuid"
+    }
+
+
+async def available_platform_connections() -> list[dict[str, Any]]:
+    """Redacted list of active platform connections available for provisioning."""
+    rows = await db_client.list_platform_provider_connections(active_only=True)
+    return [
+        platform_connection_summary(row)
+        for row in rows
+        if row.provider != AGENT_BUILDER_PROVIDER
+    ]
 
 
 async def available_platform_providers() -> list[str]:
@@ -171,7 +189,9 @@ async def materialize_or_reuse_org_connection(
                 changes={
                     "name": source.name,
                     "credentials": dict(source.credentials or {}),
-                    "connection_settings": dict(source.connection_settings or {}),
+                    "connection_settings": _client_connection_settings(
+                        source.connection_settings
+                    ),
                 },
             )
         return match.uuid
@@ -181,6 +201,6 @@ async def materialize_or_reuse_org_connection(
         name=source.name,
         provider=source.provider,
         credentials=dict(source.credentials or {}),
-        connection_settings=dict(source.connection_settings or {}),
+        connection_settings=_client_connection_settings(source.connection_settings),
     )
     return row.uuid

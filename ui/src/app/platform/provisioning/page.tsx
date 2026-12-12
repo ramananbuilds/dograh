@@ -1,6 +1,14 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, Loader2, RefreshCw, ServerCog } from 'lucide-react';
+import {
+  CheckCircle2,
+  CircleAlert,
+  Loader2,
+  Plus,
+  RefreshCw,
+  ServerCog,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -12,6 +20,11 @@ import {
   provisionApiV1PlatformProvisioningOrganizationIdPost,
 } from '@/client/sdk.gen';
 import { PageLayout, PageSection } from '@/components/layout/PageLayout';
+import { ConnectionEditor } from '@/components/model-connections/ConnectionEditor';
+import type {
+  ModelConnectionCatalog,
+  ProviderConnection,
+} from '@/components/model-connections/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +34,13 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
 
@@ -31,6 +51,14 @@ interface ConfiguredProvider {
   name: string;
   provider: string;
   is_active: boolean;
+}
+
+interface AvailablePlatformConnection {
+  uuid: string;
+  name: string;
+  provider: string;
+  is_active: boolean;
+  configured_credentials: string[];
 }
 
 interface ProvisioningOrganization {
@@ -47,6 +75,7 @@ interface ProvisioningOrganization {
 
 interface ProvisioningOverviewResponse {
   available_providers: string[];
+  available_connections?: AvailablePlatformConnection[];
   organizations: ProvisioningOrganization[];
 }
 
@@ -68,7 +97,15 @@ export default function ProvisioningPage() {
 
   const [organizations, setOrganizations] = useState<ProvisioningOrganization[]>([]);
   const [availableProviders, setAvailableProviders] = useState<string[]>([]);
+  const [availableConnections, setAvailableConnections] = useState<
+    AvailablePlatformConnection[]
+  >([]);
+  const [selectedConnections, setSelectedConnections] = useState<
+    Record<number, string[]>
+  >({});
   const [selectedProviders, setSelectedProviders] = useState<Record<number, string>>({});
+  const [catalog, setCatalog] = useState<ModelConnectionCatalog | null>(null);
+  const [customOrgId, setCustomOrgId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyOrgId, setBusyOrgId] = useState<number | null>(null);
 
@@ -84,6 +121,7 @@ export default function ProvisioningPage() {
         const data = overviewResp.data as ProvisioningOverviewResponse;
         setOrganizations(data.organizations ?? []);
         setAvailableProviders(data.available_providers ?? []);
+        setAvailableConnections(data.available_connections ?? []);
         return;
       }
 
@@ -124,6 +162,7 @@ export default function ProvisioningPage() {
           new Set(entries.flatMap((entry) => entry.available_providers ?? [])),
         ),
       );
+      setAvailableConnections([]);
     } catch (error) {
       toast.error(detailFromError(error, 'Failed to load organizations'));
     } finally {
@@ -137,16 +176,53 @@ export default function ProvisioningPage() {
     void load();
   }, [authLoading, user, load]);
 
+  const openCustomProviderDialog = async (organizationId: number) => {
+    setCustomOrgId(organizationId);
+    if (catalog || typeof client?.get !== 'function') return;
+    try {
+      const resp = await client.get({ url: '/api/v1/platform/provider-catalog' });
+      if (resp.error || !resp.data) {
+        toast.error(detailFromError(resp.error, 'Failed to load provider catalog'));
+        return;
+      }
+      setCatalog(resp.data as ModelConnectionCatalog);
+    } catch (error) {
+      toast.error(detailFromError(error, 'Failed to load provider catalog'));
+    }
+  };
+
+  const toggleOrgConnectionSelection = (orgId: number, connectionUuid: string) => {
+    setSelectedConnections((prev) => {
+      const current = prev[orgId] ?? [];
+      const exists = current.includes(connectionUuid);
+      const next = exists
+        ? current.filter((uid) => uid !== connectionUuid)
+        : [...current, connectionUuid];
+      return { ...prev, [orgId]: next };
+    });
+  };
+
   const handleProvision = async (organizationId: number, force = false) => {
     setBusyOrgId(organizationId);
+    const chosenConnectionUuids = selectedConnections[organizationId] ?? [];
     const chosenProvider = selectedProviders[organizationId] || null;
+    const body: Record<string, unknown> = {
+      organization_id: organizationId,
+      ...(force ? { force: true } : {}),
+    };
+    if (chosenConnectionUuids.length > 0) {
+      body.connection_uuids = chosenConnectionUuids;
+    } else if (chosenProvider) {
+      body.provider = chosenProvider;
+    }
+
     try {
       const response = await provisionApiV1PlatformProvisioningOrganizationIdPost({
         path: { organization_id: organizationId },
-        body: {
-          organization_id: organizationId,
-          ...(chosenProvider ? { provider: chosenProvider } : {}),
-          ...(force ? { force: true } : {}),
+        body: body as {
+          organization_id: number;
+          provider?: string | null;
+          force?: boolean;
         },
       });
       if (response.error || !response.data) {
@@ -166,6 +242,30 @@ export default function ProvisioningPage() {
     }
   };
 
+  const handleRemoveOrgProvider = async (
+    organizationId: number,
+    connection: ConfiguredProvider,
+  ) => {
+    setBusyOrgId(organizationId);
+    try {
+      const resp = await client.delete({
+        url: `/api/v1/platform/provisioning/${organizationId}/provider-connection/${connection.uuid}`,
+      });
+      if (resp.error) {
+        toast.error(
+          detailFromError(resp.error, `Failed to remove ${connection.name}`),
+        );
+        return;
+      }
+      toast.success(`${connection.name} removed from Organization ${organizationId}`);
+      await load();
+    } catch (error) {
+      toast.error(detailFromError(error, `Failed to remove ${connection.name}`));
+    } finally {
+      setBusyOrgId(null);
+    }
+  };
+
   const pendingOrgs = organizations.filter((org) => org.status !== 'provisioned');
   const provisionedOrgs = organizations.filter((org) => org.status === 'provisioned');
 
@@ -179,31 +279,145 @@ export default function ProvisioningPage() {
     const addableProviders = availableProviders.filter(
       (provider) => !configuredKeys.has(provider.toLowerCase()),
     );
+    const canRemoveConnection =
+      !org.is_backfilled &&
+      (org.status !== 'provisioned' || activeConfigured.length > 1);
 
     return (
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        <span>In org:</span>
-        {activeConfigured.length === 0 ? (
-          <span>none</span>
-        ) : (
-          activeConfigured.map((conn) => (
-            <Badge key={conn.uuid} variant="secondary">
-              {conn.name !== conn.provider
-                ? `${conn.name} (${conn.provider})`
-                : conn.provider}
-            </Badge>
-          ))
-        )}
-        {!org.is_backfilled && addableProviders.length > 0 && (
-          <>
-            <span className="ml-2">Available to provision:</span>
-            {addableProviders.map((provider) => (
-              <Badge key={provider} variant="outline">
-                {provider}
+      <div className="mt-2 space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <span>In org:</span>
+          {activeConfigured.length === 0 ? (
+            <span>none</span>
+          ) : (
+            activeConfigured.map((conn) => (
+              <Badge
+                key={conn.uuid}
+                variant="secondary"
+                className="inline-flex items-center gap-1"
+              >
+                <span>
+                  {conn.name !== conn.provider
+                    ? `${conn.name} (${conn.provider})`
+                    : conn.provider}
+                </span>
+                {canRemoveConnection && (
+                  <button
+                    type="button"
+                    aria-label={`Remove ${conn.name} from Organization ${org.organization_id}`}
+                    className="ml-0.5 rounded-sm opacity-70 hover:opacity-100"
+                    disabled={busyOrgId === org.organization_id}
+                    onClick={() => void handleRemoveOrgProvider(org.organization_id, conn)}
+                  >
+                    <X className="size-3" />
+                  </button>
+                )}
               </Badge>
-            ))}
-          </>
+            ))
+          )}
+          {!org.is_backfilled && addableProviders.length > 0 && (
+            <>
+              <span className="ml-2">Available to provision:</span>
+              {addableProviders.map((provider) => (
+                <Badge key={provider} variant="outline">
+                  {provider}
+                </Badge>
+              ))}
+            </>
+          )}
+        </div>
+
+        {!org.is_backfilled && availableConnections.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-muted-foreground">
+              Select platform connections (leave unchecked for all):
+            </span>
+            {availableConnections.map((conn) => {
+              const checked = (
+                selectedConnections[org.organization_id] ?? []
+              ).includes(conn.uuid);
+              return (
+                <label
+                  key={conn.uuid}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-xs hover:bg-accent"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={busyOrgId === org.organization_id}
+                    onChange={() =>
+                      toggleOrgConnectionSelection(org.organization_id, conn.uuid)
+                    }
+                  />
+                  <span>
+                    {conn.name} ({conn.provider})
+                  </span>
+                </label>
+              );
+            })}
+          </div>
         )}
+      </div>
+    );
+  };
+
+  const renderProvisionAction = (
+    org: ProvisioningOrganization,
+    { force, defaultLabel }: { force: boolean; defaultLabel: string },
+  ) => {
+    const busy = busyOrgId === org.organization_id;
+    const selectedCount = (selectedConnections[org.organization_id] ?? []).length;
+    const actionLabel =
+      selectedCount > 0
+        ? `${force ? 'Sync' : 'Provision'} (${selectedCount} selected)`
+        : defaultLabel;
+
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {availableConnections.length === 0 && availableProviders.length > 1 && (
+          <select
+            aria-label={`Provider for Organization ${org.organization_id}`}
+            className="h-9 rounded-md border border-input bg-background px-2.5 text-sm"
+            value={selectedProviders[org.organization_id] ?? ''}
+            disabled={busy}
+            onChange={(e) =>
+              setSelectedProviders((prev) => ({
+                ...prev,
+                [org.organization_id]: e.target.value,
+              }))
+            }
+          >
+            <option value="">All active platform providers</option>
+            {availableProviders.map((provider) => (
+              <option key={provider} value={provider}>
+                Only {provider}
+              </option>
+            ))}
+          </select>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void openCustomProviderDialog(org.organization_id)}
+        >
+          <Plus className="size-4" />
+          Configure provider
+        </Button>
+        <Button
+          variant={force ? 'outline' : 'default'}
+          onClick={() => void handleProvision(org.organization_id, force)}
+          disabled={busy || availableProviders.length === 0}
+        >
+          {busy ? (
+            <Loader2 className="animate-spin" />
+          ) : force ? (
+            <RefreshCw />
+          ) : (
+            <ServerCog className="text-current" />
+          )}
+          {actionLabel}
+        </Button>
       </div>
     );
   };
@@ -211,7 +425,7 @@ export default function ProvisioningPage() {
   return (
     <PageLayout
       title="Provisioning"
-      description="Self-serve signups land here. Provisioning gives an organization the platform's provider connectivity and marks it ready to run."
+      description="Self-serve signups land here. Assign shared platform providers or configure a dedicated provider directly for any organization."
       actions={
         <div className="flex items-center gap-2">
           <Button variant="outline" asChild>
@@ -236,7 +450,7 @@ export default function ProvisioningPage() {
               <Link href="/provider-connections" className="font-medium underline">
                 Providers
               </Link>{' '}
-              (in the Client provisioning providers section) to enable Provision.
+              (in the Client provisioning providers section), or configure a dedicated provider directly on an organization below.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -245,7 +459,7 @@ export default function ProvisioningPage() {
           <CardHeader>
             <CardTitle className="text-base">Available platform providers</CardTitle>
             <CardDescription>
-              All active platform providers below are mapped across LLM, STT, TTS, and embeddings when provisioning. Enable or manage keys under{' '}
+              Active connections available for client provisioning. Manage or add more under{' '}
               <Link href="/provider-connections" className="underline">
                 Providers
               </Link>
@@ -253,11 +467,17 @@ export default function ProvisioningPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            {availableProviders.map((provider) => (
-              <Badge key={provider} variant="secondary">
-                {provider}
-              </Badge>
-            ))}
+            {availableConnections.length > 0
+              ? availableConnections.map((conn) => (
+                  <Badge key={conn.uuid} variant="secondary">
+                    {conn.name} ({conn.provider})
+                  </Badge>
+                ))
+              : availableProviders.map((provider) => (
+                  <Badge key={provider} variant="secondary">
+                    {provider}
+                  </Badge>
+                ))}
           </CardContent>
         </Card>
       ) : null}
@@ -284,8 +504,6 @@ export default function ProvisioningPage() {
           <ul className="divide-y">
             {pendingOrgs.map((org) => {
               const status: ProvisioningStatus = org.status ?? 'pending';
-              const busy = busyOrgId === org.organization_id;
-
               return (
                 <li
                   key={org.organization_id}
@@ -312,40 +530,11 @@ export default function ProvisioningPage() {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    {availableProviders.length > 1 && (
-                      <select
-                        aria-label={`Provider for Organization ${org.organization_id}`}
-                        className="h-9 rounded-md border border-input bg-background px-2.5 text-sm"
-                        value={selectedProviders[org.organization_id] ?? ''}
-                        disabled={busy}
-                        onChange={(e) =>
-                          setSelectedProviders((prev) => ({
-                            ...prev,
-                            [org.organization_id]: e.target.value,
-                          }))
-                        }
-                      >
-                        <option value="">All active platform providers</option>
-                        {availableProviders.map((provider) => (
-                          <option key={provider} value={provider}>
-                            Only {provider}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <Button
-                      onClick={() => void handleProvision(org.organization_id)}
-                      disabled={busy || availableProviders.length === 0}
-                    >
-                      {busy ? (
-                        <Loader2 className="animate-spin" />
-                      ) : (
-                        <ServerCog className="text-current" />
-                      )}
-                      {status === 'failed' ? 'Retry provisioning' : 'Provision'}
-                    </Button>
-                  </div>
+                  {renderProvisionAction(org, {
+                    force: false,
+                    defaultLabel:
+                      status === 'failed' ? 'Retry provisioning' : 'Provision',
+                  })}
                 </li>
               );
             })}
@@ -356,86 +545,99 @@ export default function ProvisioningPage() {
       {!loading && provisionedOrgs.length > 0 && (
         <PageSection
           title="Provisioned organizations"
-          description="Active organizations and the provider connections currently configured inside each workspace."
+          description="Active organizations, their configured providers, and controls to assign platform connections or configure custom org-specific keys."
         >
           <ul className="divide-y">
-            {provisionedOrgs.map((org) => {
-              const busy = busyOrgId === org.organization_id;
-              return (
-                <li
-                  key={org.organization_id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">
-                        Organization {org.organization_id}
-                      </span>
-                      <Badge
-                        className={STATUS_STYLES.provisioned}
-                        variant="outline"
-                      >
-                        provisioned
-                      </Badge>
-                      {org.is_backfilled && (
-                        <Badge variant="outline">Operator workspace</Badge>
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-sm text-muted-foreground">
-                      {org.provider_id}
-                      {org.provisioned_at
-                        ? ` · provisioned ${formatDate(org.provisioned_at)}`
-                        : ''}
-                      {org.detail ? ` · ${org.detail}` : ''}
-                    </p>
-                    {renderOrgProviders(org)}
+            {provisionedOrgs.map((org) => (
+              <li
+                key={org.organization_id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">
+                      Organization {org.organization_id}
+                    </span>
+                    <Badge
+                      className={STATUS_STYLES.provisioned}
+                      variant="outline"
+                    >
+                      provisioned
+                    </Badge>
+                    {org.is_backfilled && (
+                      <Badge variant="outline">Operator workspace</Badge>
+                    )}
                   </div>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {org.provider_id}
+                    {org.provisioned_at
+                      ? ` · provisioned ${formatDate(org.provisioned_at)}`
+                      : ''}
+                    {org.detail ? ` · ${org.detail}` : ''}
+                  </p>
+                  {renderOrgProviders(org)}
+                </div>
 
-                  {!org.is_backfilled && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {availableProviders.length > 1 && (
-                        <select
-                          aria-label={`Provider for Organization ${org.organization_id}`}
-                          className="h-9 rounded-md border border-input bg-background px-2.5 text-sm"
-                          value={selectedProviders[org.organization_id] ?? ''}
-                          disabled={busy}
-                          onChange={(e) =>
-                            setSelectedProviders((prev) => ({
-                              ...prev,
-                              [org.organization_id]: e.target.value,
-                            }))
-                          }
-                        >
-                          <option value="">All active platform providers</option>
-                          {availableProviders.map((provider) => (
-                            <option key={provider} value={provider}>
-                              Only {provider}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      <Button
-                        variant="outline"
-                        onClick={() =>
-                          void handleProvision(org.organization_id, true)
-                        }
-                        disabled={busy || availableProviders.length === 0}
-                      >
-                        {busy ? (
-                          <Loader2 className="animate-spin" />
-                        ) : (
-                          <RefreshCw />
-                        )}
-                        Sync providers
-                      </Button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
+                {!org.is_backfilled &&
+                  renderProvisionAction(org, {
+                    force: true,
+                    defaultLabel: 'Sync providers',
+                  })}
+              </li>
+            ))}
           </ul>
         </PageSection>
       )}
+
+      <Dialog
+        open={customOrgId !== null}
+        onOpenChange={(open) => {
+          if (!open) setCustomOrgId(null);
+        }}
+      >
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              Configure provider for Organization {customOrgId}
+            </DialogTitle>
+            <DialogDescription>
+              Saves a dedicated provider connection directly on Organization {customOrgId}, sets it in its default model configuration, and marks the organization provisioned. Other organizations do not share this key.
+            </DialogDescription>
+          </DialogHeader>
+          {catalog ? (
+            <ConnectionEditor
+              embedded
+              catalog={catalog}
+              onSave={async (payload) => {
+                const targetOrg = customOrgId;
+                const resp = await client.post({
+                  url: `/api/v1/platform/provisioning/${targetOrg}/provider-connection`,
+                  body: payload,
+                });
+                if (resp.error || !resp.data) {
+                  throw new Error(
+                    detailFromError(resp.error, 'Failed to save provider connection'),
+                  );
+                }
+                const saved = (resp.data as { connection: ProviderConnection })
+                  .connection;
+                return saved;
+              }}
+              onSaved={async () => {
+                const targetOrg = customOrgId;
+                setCustomOrgId(null);
+                toast.success(`Provider configured for Organization ${targetOrg}`);
+                await load();
+              }}
+            />
+          ) : (
+            <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+              <Loader2 className="animate-spin" />
+              Loading provider schemas…
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </PageLayout>
   );
 }

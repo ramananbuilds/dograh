@@ -38,9 +38,13 @@ from api.db.organization_provisioning_client import (
     STATUS_PROVISIONED,
 )
 from api.services.configuration.defaults import DEFAULT_SERVICE_PROVIDERS
-from api.services.configuration.model_connections import connection_provider
+from api.services.configuration.model_connections import (
+    connection_provider,
+    validate_provider_connection_credentials,
+)
 from api.services.configuration.platform_connections import (
     AGENT_BUILDER_PROVIDER,
+    available_platform_connections,
     available_platform_providers,
     materialize_or_reuse_org_connection,
 )
@@ -143,18 +147,25 @@ def _provider_role_count(provider: str) -> int:
 
 def _build_multi_provider_spec(
     materialized: list[tuple[str, str]],
+    *,
+    preferred_uuid: str | None = None,
 ) -> dict[str, Any]:
     """Build a pipeline spec assigning each service role to a supporting provider.
 
     ``materialized`` is a list of ``(provider, connection_uuid)`` pairs. For each
     role (``llm``, ``stt``, ``tts``, ``embeddings``), prefers:
-    1. ``DEFAULT_SERVICE_PROVIDERS[role]`` if provisioned;
-    2. the most specialised supporting provider (fewest supported roles, so e.g.
+    1. ``preferred_uuid`` when supplied and its provider supports ``role``;
+    2. ``DEFAULT_SERVICE_PROVIDERS[role]`` if provisioned;
+    3. the most specialised supporting provider (fewest supported roles, so e.g.
        ``deepgram`` wins STT and ``cartesia`` wins TTS over multi-role ``openai``);
-    3. the primary connection if no provisioned provider covers that role.
+    4. the primary connection if no provisioned provider covers that role.
     """
-    primary_uuid = materialized[0][1]
+    primary_uuid = preferred_uuid or materialized[0][1]
     by_provider = dict(materialized)
+    preferred_provider = next(
+        (provider for provider, uuid in materialized if uuid == preferred_uuid),
+        None,
+    )
     spec: dict[str, Any] = {"version": 3, "mode": "pipeline"}
     for role in ("llm", "stt", "tts", "embeddings"):
         service_type = ServiceType[role.upper()]
@@ -164,7 +175,13 @@ def _build_multi_provider_spec(
             if hasattr(default_provider, "value")
             else str(default_provider)
         )
-        if default_id in by_provider and (
+        if (
+            preferred_uuid is not None
+            and preferred_provider is not None
+            and get_service_configuration(service_type, preferred_provider) is not None
+        ):
+            chosen_uuid = preferred_uuid
+        elif default_id in by_provider and (
             get_service_configuration(service_type, default_id) is not None
         ):
             chosen_uuid = by_provider[default_id]
@@ -219,14 +236,17 @@ async def provision_organization(
     *,
     provisioned_by: int | None = None,
     provider: str | None = None,
+    connection_uuids: list[str] | None = None,
     force: bool = False,
 ) -> dict[str, Any]:
     """Provision one organization. Idempotent unless ``force``.
 
-    When ``provider`` is omitted, every active platform connection with
-    credentials is materialized into the organization and mapped by capability
-    (``llm``, ``stt``, ``tts``, ``embeddings``) into the default model
-    configuration. When ``provider`` is supplied, only that provider is used.
+    When ``connection_uuids`` is supplied, only those active platform
+    connections are materialized and wired into the org's default model
+    configuration. Otherwise, when ``provider`` is supplied, only that provider
+    is used; when omitted, every active platform connection with credentials is
+    materialized and mapped by capability (``llm``, ``stt``, ``tts``,
+    ``embeddings``).
     """
     existing = await db_client.get_provisioning_status(organization_id)
     if existing == STATUS_PROVISIONED and not force:
@@ -254,7 +274,17 @@ async def provision_organization(
         )
         raise ProvisioningError("No active platform provider connection is configured.")
 
-    if provider is not None:
+    if connection_uuids:
+        requested = [str(uid) for uid in dict.fromkeys(connection_uuids)]
+        by_uuid = {str(row.uuid): row for row in active_connections}
+        missing = [uid for uid in requested if uid not in by_uuid]
+        if missing:
+            raise ProvisioningError(
+                f"Selected platform provider connection(s) not found or inactive: {', '.join(missing)}.",
+                status_code=409,
+            )
+        sources = [by_uuid[uid] for uid in requested]
+    elif provider is not None:
         sources = [row for row in active_connections if row.provider == provider]
         if not sources:
             await db_client.record_provisioning_failed(
@@ -297,7 +327,22 @@ async def provision_organization(
                 organization_id, source, force=force
             )
             materialized.append((source.provider, conn_uuid))
-        spec = _build_multi_provider_spec(materialized)
+        all_active = await db_client.list_provider_connections(
+            organization_id, active_only=True
+        )
+        active_pairs = [
+            (connection_provider(conn.provider), str(conn.uuid)) for conn in all_active
+        ]
+        # Prefer the explicitly provisioned connections first when building the default spec,
+        # while retaining any custom org connections already present on the workspace.
+        seen_uuids = {uuid for _, uuid in materialized}
+        combined_pairs = materialized + [
+            pair for pair in active_pairs if pair[1] not in seen_uuids
+        ]
+        spec = _build_multi_provider_spec(
+            combined_pairs,
+            preferred_uuid=materialized[0][1] if connection_uuids or provider else None,
+        )
         await _upsert_default_configuration(organization_id, spec)
     except Exception as exc:  # noqa: BLE001 - reported to the operator
         logger.opt(exception=True).warning(
@@ -387,6 +432,7 @@ async def list_pending_provisioning() -> list[dict[str, Any]]:
 async def list_provisioning_overview() -> dict[str, Any]:
     """All organizations (pending, failed, and provisioned) plus active platform providers."""
     available = await available_platform_providers()
+    connections_list = await available_platform_connections()
     async with db_client.async_session() as session:
         orgs = (
             (
@@ -444,16 +490,133 @@ async def list_provisioning_overview() -> dict[str, Any]:
         )
     return {
         "available_providers": available,
+        "available_connections": connections_list,
         "organizations": items,
     }
+
+
+async def configure_org_provider_connection(
+    organization_id: int,
+    *,
+    name: str,
+    provider: str,
+    credentials: dict[str, Any],
+    connection_settings: dict[str, Any],
+    provisioned_by: int | None = None,
+    created_by: str | None = None,
+) -> dict[str, Any]:
+    """Create a dedicated provider connection on one organization and provision it."""
+    existing_row = await db_client.get_organization_provisioning(organization_id)
+    if _is_backfilled_row(existing_row):
+        raise ProvisioningError(
+            "Backfilled operator workspace should be managed under Providers directly.",
+            status_code=409,
+        )
+
+    normalized_provider = connection_provider(provider)
+    await validate_provider_connection_credentials(
+        normalized_provider,
+        credentials,
+        connection_settings,
+        organization_id=organization_id,
+        created_by=created_by,
+    )
+    created = await db_client.create_provider_connection(
+        organization_id,
+        name=name,
+        provider=normalized_provider,
+        credentials=credentials,
+        connection_settings=connection_settings,
+    )
+    all_active = await db_client.list_provider_connections(
+        organization_id, active_only=True
+    )
+    pairs = [(connection_provider(row.provider), str(row.uuid)) for row in all_active]
+    spec = _build_multi_provider_spec(pairs, preferred_uuid=str(created.uuid))
+    await _upsert_default_configuration(organization_id, spec)
+
+    sip_ok = await ensure_organization_bootstrapped(
+        organization_id,
+        created_by=str(provisioned_by) if provisioned_by is not None else "platform",
+    )
+    from api.services.billing.wallet import ensure_wallet
+
+    await ensure_wallet(organization_id)
+
+    summary_parts = [
+        f"{p} ({n})"
+        for p, n in ((connection_provider(r.provider), r.name) for r in all_active)
+    ]
+    detail = f"Providers: {', '.join(summary_parts)}"
+    if not sip_ok:
+        detail = f"{detail}; managed SIP connectivity is still pending"
+    await db_client.record_provisioned(
+        organization_id,
+        detail=detail,
+        provisioned_by=provisioned_by,
+    )
+    return {
+        "connection": _serialize_org_provider(created),
+        "provisioning": await provisioning_status(organization_id),
+    }
+
+
+async def remove_org_provider_connection(
+    organization_id: int,
+    connection_uuid: str,
+    *,
+    updated_by: int | None = None,
+) -> dict[str, Any]:
+    """Archive one provider connection from an organization and update its default config."""
+    existing_row = await db_client.get_organization_provisioning(organization_id)
+    if _is_backfilled_row(existing_row):
+        raise ProvisioningError(
+            "Backfilled operator workspace should be managed under Providers directly.",
+            status_code=409,
+        )
+    all_active = await db_client.list_provider_connections(
+        organization_id, active_only=True
+    )
+    remaining = [row for row in all_active if str(row.uuid) != str(connection_uuid)]
+    if len(remaining) == len(all_active):
+        raise ProvisioningError(
+            "Provider connection not found on this organization.", status_code=404
+        )
+    if not remaining and existing_row and existing_row.status == STATUS_PROVISIONED:
+        raise ProvisioningError(
+            "Keep at least one active provider connection in a provisioned organization.",
+            status_code=409,
+        )
+
+    if remaining:
+        pairs = [
+            (connection_provider(row.provider), str(row.uuid)) for row in remaining
+        ]
+        spec = _build_multi_provider_spec(pairs)
+        await _upsert_default_configuration(organization_id, spec)
+
+    await db_client.archive_provider_connection(organization_id, connection_uuid)
+
+    if remaining and existing_row and existing_row.status == STATUS_PROVISIONED:
+        summary_parts = [
+            f"{connection_provider(row.provider)} ({row.name})" for row in remaining
+        ]
+        await db_client.record_provisioned(
+            organization_id,
+            detail=f"Providers: {', '.join(summary_parts)}",
+            provisioned_by=updated_by,
+        )
+    return await provisioning_status(organization_id)
 
 
 __all__ = [
     "DEFAULT_CONFIGURATION_NAME",
     "STATUS_FAILED",
     "ProvisioningError",
+    "configure_org_provider_connection",
     "list_pending_provisioning",
     "list_provisioning_overview",
     "provision_organization",
     "provisioning_status",
+    "remove_org_provider_connection",
 ]

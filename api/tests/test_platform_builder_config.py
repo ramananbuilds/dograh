@@ -207,7 +207,10 @@ async def test_promote_org_provider_connection_creates_updates_and_guards_client
             assert body["provider"] == "elevenlabs"
             assert body["is_active"] is True
             assert body["configured_credentials"] == ["api_key"]
-            assert body["connection_settings"] == {"region": "us"}
+            assert body["connection_settings"] == {
+                "region": "us",
+                "source_org_connection_uuid": str(org_conn.uuid),
+            }
             assert "el-secret-key-1" not in promoted.text
 
             # Re-promoting after rotating credentials updates the existing platform row.
@@ -229,6 +232,21 @@ async def test_promote_org_provider_connection_creates_updates_and_guards_client
             stored = await db_session.get_platform_provider_connection(body["uuid"])
             assert stored is not None
             assert stored.credentials == {"api_key": "el-secret-key-2"}
+
+            # Promoting a second workspace account for the same provider preserves both rows.
+            second_org_conn = await db_session.create_provider_connection(
+                operator_org.id,
+                name="Dedicated ElevenLabs",
+                provider="elevenlabs",
+                credentials={"api_key": "el-secret-dedicated"},
+                connection_settings={},
+            )
+            promoted_second = await client.post(
+                f"/platform/provider-connections/from-org/{second_org_conn.uuid}"
+            )
+            assert promoted_second.status_code == 200
+            assert promoted_second.json()["uuid"] != body["uuid"]
+            assert promoted_second.json()["name"] == "Dedicated ElevenLabs"
 
             # Reject when impersonating a client workspace.
             app.dependency_overrides[require_platform_admin] = lambda: SimpleNamespace(

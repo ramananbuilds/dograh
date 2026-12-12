@@ -16,10 +16,15 @@ from pydantic import BaseModel, Field
 
 from api import constants
 from api.db import db_client
+from api.db.model_connection_client import ModelCatalogConflict, ModelCatalogNotFound
 from api.db.models import UserModel
+from api.schemas.model_connections import ProviderConnectionCreate
 from api.services.auth.depends import require_platform_admin
 from api.services.auth.effective_roles import is_client_workspace
-from api.services.configuration.model_connections import connection_provider
+from api.services.configuration.model_connections import (
+    connection_provider,
+    model_connection_catalog,
+)
 from api.services.configuration.platform_connections import (
     AGENT_BUILDER_PROVIDER,
     PlatformConnectionNotFound,
@@ -27,10 +32,12 @@ from api.services.configuration.platform_connections import (
 )
 from api.services.organization_provisioning import (
     ProvisioningError,
+    configure_org_provider_connection,
     list_pending_provisioning,
     list_provisioning_overview,
     provision_organization,
     provisioning_status,
+    remove_org_provider_connection,
 )
 
 router = APIRouter(prefix="/platform", tags=["platform-providers"])
@@ -55,6 +62,7 @@ class PlatformConnectionUpdate(BaseModel):
 class ProvisionRequest(BaseModel):
     organization_id: int
     provider: str | None = None
+    connection_uuids: list[str] | None = None
     force: bool = False
 
 
@@ -177,13 +185,26 @@ async def promote_org_provider_connection(
         )
 
     credentials = dict(org_conn.credentials or {})
-    connection_settings = dict(org_conn.connection_settings or {})
-    existing = await db_client.list_platform_provider_connections(
+    connection_settings = {
+        **dict(org_conn.connection_settings or {}),
+        "source_org_connection_uuid": str(org_conn.uuid),
+    }
+    existing_rows = await db_client.list_platform_provider_connections(
         provider=provider_name, active_only=False
     )
-    if existing:
+    matched = next(
+        (
+            item
+            for item in existing_rows
+            if (item.connection_settings or {}).get("source_org_connection_uuid")
+            == str(org_conn.uuid)
+            or item.name == org_conn.name
+        ),
+        None,
+    )
+    if matched is not None:
         row = await db_client.update_platform_provider_connection(
-            existing[0].uuid,
+            matched.uuid,
             name=org_conn.name,
             credentials=credentials,
             connection_settings=connection_settings,
@@ -247,6 +268,12 @@ async def delete_provider_connection(
     return Response(status_code=204)
 
 
+@router.get("/provider-catalog")
+async def get_platform_provider_catalog(_user: UserModel = Admin) -> dict:
+    """Return every supported provider and its credential/setting schema."""
+    return model_connection_catalog()
+
+
 @router.get("/provisioning/pending")
 async def pending_provisioning(_user: UserModel = Admin) -> list[dict]:
     return await list_pending_provisioning()
@@ -274,6 +301,7 @@ async def provision(
             organization_id,
             provisioned_by=_user.id,
             provider=payload.provider,
+            connection_uuids=payload.connection_uuids,
             force=payload.force,
         )
     except ProvisioningError as exc:
@@ -282,6 +310,48 @@ async def provision(
         raise HTTPException(
             status_code=409, detail="No active platform provider connection."
         ) from None
+
+
+@router.post("/provisioning/{organization_id}/provider-connection", status_code=201)
+async def create_org_provider_connection(
+    organization_id: int,
+    payload: ProviderConnectionCreate,
+    _user: UserModel = Admin,
+) -> dict:
+    """Configure a dedicated provider connection directly inside one organization."""
+    try:
+        return await configure_org_provider_connection(
+            organization_id,
+            name=payload.name,
+            provider=payload.provider,
+            credentials=payload.credentials,
+            connection_settings=payload.connection_settings,
+            provisioned_by=_user.id,
+            created_by=getattr(_user, "provider_id", None),
+        )
+    except ProvisioningError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
+
+
+@router.delete("/provisioning/{organization_id}/provider-connection/{connection_uuid}")
+async def delete_org_provider_connection(
+    organization_id: int,
+    connection_uuid: str,
+    _user: UserModel = Admin,
+) -> dict:
+    """Remove a provider connection from one organization and rebuild its default."""
+    try:
+        return await remove_org_provider_connection(
+            organization_id,
+            connection_uuid,
+            updated_by=_user.id,
+        )
+    except ProvisioningError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
+    except ModelCatalogNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except ModelCatalogConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
 
 
 @router.get("/builder-config")
