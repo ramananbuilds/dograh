@@ -84,9 +84,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     !pathname.startsWith("/handler") &&
     !pathname.startsWith("/auth") &&
     !pathname.startsWith("/get-service-key") &&
-    !pathname.startsWith("/client") &&
-    !pathname.startsWith("/platform") &&
-    !pathname.startsWith("/superadmin");
+    !pathname.startsWith("/client");
 
   // Only match the exact editor page /workflow/<id>, not sub-routes like /workflow/<id>/runs
   const isWorkflowEditor = /^\/workflow\/\d+$/.test(pathname);

@@ -1,9 +1,17 @@
 'use client';
 
+import {
+  Activity,
+  AudioLines,
+  CreditCard,
+  Plug,
+  ServerCog,
+  Shield,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-import { PLATFORM_NAV_ITEMS } from '@/components/platform/PlatformNav';
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -12,16 +20,70 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { useStaffRole } from '@/lib/auth/staff';
+import { type StaffRole, useStaffRole } from '@/lib/auth/staff';
 import { cn } from '@/lib/utils';
+
+export interface PlatformNavItem {
+  title: string;
+  url: string;
+  icon: typeof Shield;
+  exact?: boolean;
+  allowedRoles: readonly StaffRole[];
+}
+
+export const PLATFORM_NAV_ITEMS: readonly PlatformNavItem[] = [
+  {
+    title: 'Superadmin',
+    url: '/superadmin',
+    icon: Shield,
+    exact: true,
+    allowedRoles: ['superadmin'],
+  },
+  {
+    title: 'All runs',
+    url: '/superadmin/runs',
+    icon: Activity,
+    allowedRoles: ['superadmin', 'support'],
+  },
+  {
+    title: 'Provisioning',
+    url: '/platform/provisioning',
+    icon: ServerCog,
+    allowedRoles: ['superadmin'],
+  },
+  {
+    title: 'Provider connections',
+    url: '/platform/provider-connections',
+    icon: Plug,
+    allowedRoles: ['superadmin'],
+  },
+  {
+    title: 'Voice catalog',
+    url: '/platform/voice-catalog',
+    icon: AudioLines,
+    allowedRoles: ['superadmin'],
+  },
+  {
+    title: 'Platform billing',
+    url: '/platform/billing',
+    icon: CreditCard,
+    allowedRoles: ['superadmin', 'billing'],
+  },
+  {
+    title: 'Staff roles',
+    url: '/platform/staff',
+    icon: Users,
+    allowedRoles: ['superadmin'],
+  },
+];
 
 /**
  * Staff-only ADMIN navigation section mounted inside `AppSidebar`.
  *
  * Kept in its own module rather than embedding platform nav definitions inside
  * `AppSidebar.tsx` so upstream changes to `AppSidebar` remain easy to merge
- * while giving `superadmin` (and scoped staff roles) one-click access back to
- * `/superadmin` and `/platform/*` from the operator shell (NAV-1).
+ * while keeping `/superadmin` and `/platform/*` inside the unified operator
+ * sidebar (NAV-1).
  */
 export function OperatorAdminLinks() {
   const pathname = usePathname();
