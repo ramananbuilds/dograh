@@ -28,10 +28,13 @@ from loguru import logger
 from sqlalchemy import select
 
 from api.db import db_client
+from api.db.model_connection_client import ModelCatalogConflict
 from api.db.models import (
+    OrganizationMemberModel,
     OrganizationModel,
     OrganizationProvisioningModel,
     ProviderConnectionModel,
+    UserModel,
 )
 from api.db.organization_provisioning_client import (
     STATUS_FAILED,
@@ -44,6 +47,7 @@ from api.services.configuration.model_connections import (
 )
 from api.services.configuration.platform_connections import (
     AGENT_BUILDER_PROVIDER,
+    PROVISIONED_CONNECTION_NAME,
     available_platform_connections,
     available_platform_providers,
     materialize_or_reuse_org_connection,
@@ -237,6 +241,7 @@ async def provision_organization(
     provisioned_by: int | None = None,
     provider: str | None = None,
     connection_uuids: list[str] | None = None,
+    sync_exact: bool = False,
     force: bool = False,
 ) -> dict[str, Any]:
     """Provision one organization. Idempotent unless ``force``.
@@ -330,12 +335,29 @@ async def provision_organization(
         all_active = await db_client.list_provider_connections(
             organization_id, active_only=True
         )
+        seen_uuids = {uuid for _, uuid in materialized}
+        platform_signatures = {
+            (connection_provider(row.provider), row.name) for row in active_connections
+        }
+        to_archive: list[ProviderConnectionModel] = []
+        if sync_exact and connection_uuids:
+            for conn in all_active:
+                if str(conn.uuid) in seen_uuids:
+                    continue
+                sig = (connection_provider(conn.provider), conn.name)
+                if (
+                    sig in platform_signatures
+                    or conn.name == PROVISIONED_CONNECTION_NAME
+                ):
+                    to_archive.append(conn)
+        archive_uuids = {str(conn.uuid) for conn in to_archive}
         active_pairs = [
-            (connection_provider(conn.provider), str(conn.uuid)) for conn in all_active
+            (connection_provider(conn.provider), str(conn.uuid))
+            for conn in all_active
+            if str(conn.uuid) not in archive_uuids
         ]
         # Prefer the explicitly provisioned connections first when building the default spec,
         # while retaining any custom org connections already present on the workspace.
-        seen_uuids = {uuid for _, uuid in materialized}
         combined_pairs = materialized + [
             pair for pair in active_pairs if pair[1] not in seen_uuids
         ]
@@ -344,6 +366,17 @@ async def provision_organization(
             preferred_uuid=materialized[0][1] if connection_uuids or provider else None,
         )
         await _upsert_default_configuration(organization_id, spec)
+        for conn in to_archive:
+            try:
+                await db_client.archive_provider_connection(
+                    organization_id, str(conn.uuid)
+                )
+            except ModelCatalogConflict:
+                logger.warning(
+                    "Kept connection {} on org {} because it is still referenced",
+                    conn.uuid,
+                    organization_id,
+                )
     except Exception as exc:  # noqa: BLE001 - reported to the operator
         logger.opt(exception=True).warning(
             "Failed to write default model configuration for org {}",
@@ -460,6 +493,37 @@ async def list_provisioning_overview() -> dict[str, Any]:
             .scalars()
             .all()
         )
+        member_rows = (
+            await session.execute(
+                select(
+                    OrganizationMemberModel.organization_id,
+                    OrganizationMemberModel.role,
+                    UserModel.email,
+                )
+                .join(UserModel, UserModel.id == OrganizationMemberModel.user_id)
+                .order_by(OrganizationMemberModel.id)
+            )
+        ).all()
+        selected_users = (
+            await session.execute(
+                select(UserModel.selected_organization_id, UserModel.email)
+                .where(
+                    UserModel.selected_organization_id.is_not(None),
+                    UserModel.email.is_not(None),
+                )
+                .order_by(UserModel.id)
+            )
+        ).all()
+
+    email_by_org: dict[int, str] = {}
+    for org_id, role, email in member_rows:
+        if not email:
+            continue
+        if org_id not in email_by_org or role == "owner":
+            email_by_org[org_id] = email
+    for org_id, email in selected_users:
+        if org_id is not None and org_id not in email_by_org and email:
+            email_by_org[org_id] = email
 
     state_by_org = {state.organization_id: state for state in states}
     connections_by_org: dict[int, list[dict[str, Any]]] = {}
@@ -475,6 +539,7 @@ async def list_provisioning_overview() -> dict[str, Any]:
             {
                 "organization_id": org.id,
                 "provider_id": org.provider_id,
+                "owner_email": email_by_org.get(org.id),
                 "created_at": org.created_at.isoformat() if org.created_at else None,
                 "status": state.status if state is not None else "pending",
                 "detail": state.detail if state is not None else None,

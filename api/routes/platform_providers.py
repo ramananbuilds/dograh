@@ -63,6 +63,7 @@ class ProvisionRequest(BaseModel):
     organization_id: int
     provider: str | None = None
     connection_uuids: list[str] | None = None
+    sync_exact: bool = False
     force: bool = False
 
 
@@ -302,6 +303,7 @@ async def provision(
             provisioned_by=_user.id,
             provider=payload.provider,
             connection_uuids=payload.connection_uuids,
+            sync_exact=payload.sync_exact,
             force=payload.force,
         )
     except ProvisioningError as exc:

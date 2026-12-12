@@ -83,14 +83,31 @@ describe('ProvisioningPage', () => {
     expect(screen.queryByText('No active platform provider connections configured')).toBeNull();
   });
 
-  it('renders provisioned organizations with configured and available providers and syncs on click', async () => {
+  it('renders provisioned organizations with owner email, pre-checked providers, and syncs on click', async () => {
     clientGet.mockResolvedValue({
       data: {
         available_providers: ['dograh', 'elevenlabs'],
+        available_connections: [
+          {
+            uuid: 'plat-dograh',
+            name: 'Dograh',
+            provider: 'dograh',
+            is_active: true,
+            configured_credentials: ['api_key'],
+          },
+          {
+            uuid: 'plat-el',
+            name: 'ElevenLabs',
+            provider: 'elevenlabs',
+            is_active: true,
+            configured_credentials: ['api_key'],
+          },
+        ],
         organizations: [
           {
             organization_id: 1,
             provider_id: 'org_operator_1',
+            owner_email: 'super@example.com',
             created_at: '2026-11-27T13:58:00Z',
             status: 'provisioned',
             detail: 'Backfilled: organization predates provisioning',
@@ -104,6 +121,7 @@ describe('ProvisioningPage', () => {
           {
             organization_id: 2,
             provider_id: 'org_client_2',
+            owner_email: 'client@example.com',
             created_at: '2026-12-01T10:00:00Z',
             status: 'provisioned',
             detail: 'Providers: dograh (Dograh)',
@@ -129,21 +147,24 @@ describe('ProvisioningPage', () => {
 
     expect(await screen.findByText('Provisioned organizations')).toBeTruthy();
     expect(screen.getByText('Operator workspace')).toBeTruthy();
-    expect(screen.getAllByText('Dograh (dograh)').length).toBe(2);
-    expect(screen.getByText('Available to provision:')).toBeTruthy();
+    expect(screen.getByText('Organization 2 (client@example.com)')).toBeTruthy();
 
-    const syncButtons = screen.getAllByRole('button', { name: 'Sync providers' });
-    expect(syncButtons).toHaveLength(1);
-    fireEvent.click(syncButtons[0]);
+    // Provisioned org 2 already has Dograh pre-selected (1).
+    fireEvent.click(screen.getByRole('button', { name: 'Save (1)' }));
 
     await waitFor(() => expect(provisionOrg).toHaveBeenCalledOnce());
     expect(provisionOrg.mock.calls[0][0]).toEqual({
       path: { organization_id: 2 },
-      body: { organization_id: 2, force: true },
+      body: {
+        organization_id: 2,
+        connection_uuids: ['plat-dograh'],
+        sync_exact: true,
+        force: true,
+      },
     });
   });
 
-  it('assigns exact selected platform connections and opens the custom provider dialog', async () => {
+  it('opens the multi-select provider dropdown on the org row and provisions selected providers', async () => {
     clientGet.mockImplementation(async ({ url }: { url: string }) => {
       if (url === '/api/v1/platform/provisioning/organizations') {
         return {
@@ -169,6 +190,7 @@ describe('ProvisioningPage', () => {
               {
                 organization_id: 4,
                 provider_id: 'org_client_4',
+                owner_email: 'acme@example.com',
                 created_at: '2026-12-01T10:00:00Z',
                 status: 'pending',
                 detail: null,
@@ -208,13 +230,18 @@ describe('ProvisioningPage', () => {
 
     render(<ProvisioningPage />);
 
+    const trigger = await screen.findByRole('combobox', {
+      name: 'Select providers for Organization 4',
+    });
+    fireEvent.click(trigger);
+
     const checkbox = await screen.findByRole('checkbox', {
-      name: 'ElevenLabs Enterprise (elevenlabs)',
+      name: /ElevenLabs Enterprise/i,
     });
     fireEvent.click(checkbox);
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Provision (1 selected)' }),
+      screen.getByRole('button', { name: 'Provision (1)' }),
     );
     await waitFor(() => expect(provisionOrg).toHaveBeenCalledOnce());
     expect(provisionOrg.mock.calls[0][0]).toEqual({
@@ -222,7 +249,11 @@ describe('ProvisioningPage', () => {
       body: { organization_id: 4, connection_uuids: ['plat-el'] },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Configure provider' }));
+    // Reopen dropdown and launch custom provider dialog from inside it.
+    fireEvent.click(trigger);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Configure custom provider' }),
+    );
     expect(
       await screen.findByText('Configure provider for Organization 4'),
     ).toBeTruthy();

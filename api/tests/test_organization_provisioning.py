@@ -384,9 +384,38 @@ async def test_provision_specific_connection_uuids_and_configure_remove_org_prov
     remaining = await db_session.list_provider_connections(org.id, active_only=True)
     assert [c.name for c in remaining] == ["Org Direct OpenAI"]
 
-    # Removing the sole remaining connection in a provisioned org is rejected.
+    # Replacing via sync_exact keeps only the newly selected platform connection.
+    await db_session.restore_provider_connection(org.id, str(org_conns[0].uuid))
+    replaced = await provision_organization(
+        org.id,
+        provisioned_by=user.id,
+        connection_uuids=[str(p1.uuid)],
+        sync_exact=True,
+        force=True,
+    )
+    assert replaced["status"] == "provisioned"
+    active_after_replace = await db_session.list_provider_connections(
+        org.id, active_only=True
+    )
+    assert {c.name for c in active_after_replace} == {
+        "ElevenLabs Pool",
+        "Org Direct OpenAI",
+    }
+
+    # Remove ElevenLabs Pool so Org Direct OpenAI becomes the sole connection, then verify last-removal rejection.
+    elevenlabs_pool = next(
+        c for c in active_after_replace if c.name == "ElevenLabs Pool"
+    )
+    await remove_org_provider_connection(
+        org.id, str(elevenlabs_pool.uuid), updated_by=user.id
+    )
+    remaining_final = await db_session.list_provider_connections(
+        org.id, active_only=True
+    )
+    assert [c.name for c in remaining_final] == ["Org Direct OpenAI"]
+
     with pytest.raises(ProvisioningError) as excinfo:
         await remove_org_provider_connection(
-            org.id, str(remaining[0].uuid), updated_by=user.id
+            org.id, str(remaining_final[0].uuid), updated_by=user.id
         )
     assert excinfo.value.status_code == 409
