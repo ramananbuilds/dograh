@@ -136,7 +136,23 @@ export default function ProvisioningPage() {
         </div>
       }
     >
-      {availableProviders.length > 0 && (
+      {!loading && pending.length > 0 && availableProviders.length === 0 ? (
+        <Card className="border-amber-500/40 bg-amber-500/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <CircleAlert className="size-4 text-amber-600 dark:text-amber-400" />
+              No active platform provider connections configured
+            </CardTitle>
+            <CardDescription>
+              Provisioning copies the platform&apos;s active provider credentials into each client organization. Add at least one active connection under{' '}
+              <Link href="/platform/provider-connections" className="font-medium underline">
+                Provider connections
+              </Link>{' '}
+              (in the Add platform connection section) to enable Provision.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      ) : availableProviders.length > 0 ? (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Available platform providers</CardTitle>
@@ -153,7 +169,7 @@ export default function ProvisioningPage() {
             ))}
           </CardContent>
         </Card>
-      )}
+      ) : null}
 
       <PageSection
         title="Awaiting provisioning"
