@@ -147,7 +147,7 @@ services:
       # pipecat/ live.
       context: ../..
       dockerfile: api/Dockerfile
-    image: dograh-api:latest
+    image: ${DOGRAH_API_IMAGE:-dograh-api:latest}
     restart: unless-stopped
     environment:
       # production => drop private-IP host ICE candidates on a public VPS and
@@ -213,7 +213,7 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      start_period: 120s
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=${TRAEFIK_NETWORK:-coolify}"
@@ -236,7 +236,7 @@ services:
       # Repo root, relative to this compose file (see the api service note).
       context: ../..
       dockerfile: ui/Dockerfile
-    image: dograh-ui:latest
+    image: ${DOGRAH_UI_IMAGE:-dograh-ui:latest}
     restart: unless-stopped
     environment:
       HOSTNAME: "0.0.0.0"

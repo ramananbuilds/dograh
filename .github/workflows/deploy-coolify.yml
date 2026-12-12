@@ -59,10 +59,9 @@ jobs:
           TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
         run: |
           if [ -z "$WEBHOOK" ] && { [ -z "$URL" ] || [ -z "$TOKEN" ]; }; then
-            echo "::error::Set COOLIFY_DEPLOY_WEBHOOK, or both COOLIFY_URL and COOLIFY_API_TOKEN."
-            exit 1
-          fi
-          if [ -n "$WEBHOOK" ]; then
+            echo "No Coolify webhook or API token configured; skipping webhook trigger."
+            echo "mode=skip" >> "$GITHUB_OUTPUT"
+          elif [ -n "$WEBHOOK" ]; then
             echo "mode=webhook" >> "$GITHUB_OUTPUT"
           else
             echo "mode=api" >> "$GITHUB_OUTPUT"
@@ -114,7 +113,7 @@ jobs:
           fi
 
       - name: Summary
-        if: success()
+        if: success() && steps.guard.outputs.mode != 'skip'
         env:
           REASON: ${{ github.event.inputs.reason }}
         run: |
