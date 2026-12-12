@@ -378,7 +378,7 @@ async def test_negative_adjustment_claws_back(db_session):
 @pytest.mark.asyncio
 async def test_clawback_cannot_overdraw(db_session):
     org = await _org(db_session, "adj-over")
-    await ensure_wallet(org.id)
+    await ensure_wallet(org.id, opening_micros=1_000_000)
     await debit_for_run(org.id, workflow_run_id=None, cost_micros=999_000)
 
     with pytest.raises(InsufficientFunds):
