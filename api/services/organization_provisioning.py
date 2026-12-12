@@ -35,6 +35,7 @@ from api.db.organization_provisioning_client import (
 )
 from api.services.configuration.defaults import DEFAULT_SERVICE_PROVIDERS
 from api.services.configuration.platform_connections import (
+    AGENT_BUILDER_PROVIDER,
     available_platform_providers,
     materialize_or_reuse_org_connection,
 )
@@ -197,9 +198,11 @@ async def provision_organization(
     if existing == STATUS_PROVISIONED and not force:
         return await provisioning_status(organization_id)
 
-    active_connections = await db_client.list_platform_provider_connections(
-        active_only=True
-    )
+    active_connections = [
+        row
+        for row in await db_client.list_platform_provider_connections(active_only=True)
+        if row.provider != AGENT_BUILDER_PROVIDER
+    ]
     if not active_connections:
         await db_client.record_provisioning_failed(
             organization_id,

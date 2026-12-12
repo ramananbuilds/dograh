@@ -9,13 +9,17 @@ credential fields are populated, mirroring
 ``api/routes/model_connections.py`` so the two admin surfaces behave the same.
 """
 
+from urllib.parse import urlparse
+
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
+from api import constants
 from api.db import db_client
 from api.db.models import UserModel
 from api.services.auth.depends import require_platform_admin
 from api.services.configuration.platform_connections import (
+    AGENT_BUILDER_PROVIDER,
     PlatformConnectionNotFound,
     platform_connection_summary,
 )
@@ -51,6 +55,55 @@ class ProvisionRequest(BaseModel):
     force: bool = False
 
 
+class BuilderConfigUpdate(BaseModel):
+    base_url: str = Field(default="", max_length=512)
+    model: str = Field(default="", max_length=256)
+    api_key: str | None = Field(default=None, max_length=1024)
+    clear_api_key: bool = False
+    is_active: bool = True
+
+
+def _validate_builder_url(url: str) -> None:
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise HTTPException(
+            status_code=422,
+            detail="Builder base URL must be a valid http:// or https:// URL.",
+        )
+
+
+def _format_builder_config(row) -> dict:
+    env_url = (getattr(constants, "BUILDER_BASE_URL", "") or "").strip()
+    env_model = (getattr(constants, "BUILDER_MODEL", "") or "").strip()
+    env_key = (getattr(constants, "BUILDER_API_KEY", "") or "").strip()
+
+    if row is not None:
+        settings = dict(row.connection_settings or {})
+        creds = dict(row.credentials or {})
+        effective_source = (
+            "database"
+            if row.is_active and str(settings.get("base_url") or "").strip()
+            else ("env" if env_url else "mps")
+        )
+        return {
+            "effective_source": effective_source,
+            "is_active": bool(row.is_active),
+            "base_url": str(settings.get("base_url") or ""),
+            "model": str(settings.get("model") or ""),
+            "has_api_key": bool(creds.get("api_key")),
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        }
+
+    return {
+        "effective_source": "env" if env_url else "mps",
+        "is_active": False,
+        "base_url": env_url,
+        "model": env_model,
+        "has_api_key": bool(env_key),
+        "updated_at": None,
+    }
+
+
 def _connection_response(row) -> dict:
     return platform_connection_summary(row)
 
@@ -64,6 +117,8 @@ async def list_provider_connections(
     rows = await db_client.list_platform_provider_connections(
         provider=provider, active_only=not include_inactive
     )
+    if provider is None:
+        rows = [row for row in rows if row.provider != AGENT_BUILDER_PROVIDER]
     return [_connection_response(row) for row in rows]
 
 
@@ -71,6 +126,11 @@ async def list_provider_connections(
 async def create_provider_connection(
     payload: PlatformConnectionCreate, _user: UserModel = Admin
 ) -> dict:
+    if payload.provider.strip().lower() == AGENT_BUILDER_PROVIDER:
+        raise HTTPException(
+            status_code=422,
+            detail="Use /platform/builder-config to configure the Agent Builder LLM.",
+        )
     row = await db_client.create_platform_provider_connection(
         name=payload.name,
         provider=payload.provider,
@@ -158,3 +218,82 @@ async def provision(
         raise HTTPException(
             status_code=409, detail="No active platform provider connection."
         ) from None
+
+
+@router.get("/builder-config")
+async def get_builder_config(_user: UserModel = Admin) -> dict:
+    rows = await db_client.list_platform_provider_connections(
+        provider=AGENT_BUILDER_PROVIDER, active_only=False
+    )
+    return _format_builder_config(rows[0] if rows else None)
+
+
+@router.put("/builder-config")
+async def put_builder_config(
+    payload: BuilderConfigUpdate, _user: UserModel = Admin
+) -> dict:
+    base_url = payload.base_url.strip()
+    model = payload.model.strip()
+    if payload.is_active:
+        if not base_url:
+            raise HTTPException(
+                status_code=422,
+                detail="Base URL is required when custom Agent Builder is active.",
+            )
+        _validate_builder_url(base_url)
+        if not model:
+            raise HTTPException(
+                status_code=422,
+                detail="Model is required when custom Agent Builder is active.",
+            )
+    elif base_url:
+        _validate_builder_url(base_url)
+
+    settings = {"base_url": base_url, "model": model}
+    rows = await db_client.list_platform_provider_connections(
+        provider=AGENT_BUILDER_PROVIDER, active_only=False
+    )
+    existing = rows[0] if rows else None
+
+    if existing is None:
+        creds = (
+            {"api_key": payload.api_key.strip()}
+            if payload.api_key and payload.api_key.strip() and not payload.clear_api_key
+            else {}
+        )
+        row = await db_client.create_platform_provider_connection(
+            name="Agent Builder LLM",
+            provider=AGENT_BUILDER_PROVIDER,
+            credentials=creds,
+            connection_settings=settings,
+        )
+        if not payload.is_active:
+            updated = await db_client.update_platform_provider_connection(
+                row.uuid, is_active=False
+            )
+            if updated is not None:
+                row = updated
+    else:
+        creds_arg: dict | None = None
+        if payload.clear_api_key:
+            creds_arg = {}
+        elif payload.api_key is not None and payload.api_key.strip():
+            creds_arg = {"api_key": payload.api_key.strip()}
+        row = await db_client.update_platform_provider_connection(
+            existing.uuid,
+            credentials=creds_arg,
+            connection_settings=settings,
+            is_active=payload.is_active,
+        )
+
+    return _format_builder_config(row)
+
+
+@router.delete("/builder-config", status_code=204)
+async def delete_builder_config(_user: UserModel = Admin) -> Response:
+    rows = await db_client.list_platform_provider_connections(
+        provider=AGENT_BUILDER_PROVIDER, active_only=False
+    )
+    for row in rows:
+        await db_client.delete_platform_provider_connection(row.uuid)
+    return Response(status_code=204)

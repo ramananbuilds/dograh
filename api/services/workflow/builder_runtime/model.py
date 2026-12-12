@@ -39,20 +39,36 @@ def builder_requires_dograh_message() -> str:
     )
 
 
-def _custom_builder_config() -> tuple[str, str, str] | None:
-    """Return (chat_completions_url, api_key, model) when BUILDER_BASE_URL is set."""
-    base_url = (getattr(constants, "BUILDER_BASE_URL", "") or "").strip()
-    if not base_url:
-        return None
-    normalized = base_url.rstrip("/")
-    endpoint = (
+def _normalize_completions_url(base_url: str) -> str:
+    normalized = base_url.strip().rstrip("/")
+    return (
         normalized
         if normalized.endswith("/chat/completions")
         else f"{normalized}/chat/completions"
     )
+
+
+async def _custom_builder_config() -> tuple[str, str, str] | None:
+    """Return (chat_completions_url, api_key, model) from platform DB or env."""
+    from api.services.configuration.platform_connections import (
+        resolve_agent_builder_connection,
+    )
+
+    row = await resolve_agent_builder_connection()
+    if row is not None:
+        settings = dict(row.connection_settings or {})
+        db_base_url = str(settings.get("base_url") or "").strip()
+        if db_base_url:
+            db_api_key = str((row.credentials or {}).get("api_key") or "").strip()
+            db_model = str(settings.get("model") or "").strip()
+            return _normalize_completions_url(db_base_url), db_api_key, db_model
+
+    base_url = (getattr(constants, "BUILDER_BASE_URL", "") or "").strip()
+    if not base_url:
+        return None
     api_key = (getattr(constants, "BUILDER_API_KEY", "") or "").strip()
     model_name = (getattr(constants, "BUILDER_MODEL", "") or "").strip()
-    return endpoint, api_key, model_name
+    return _normalize_completions_url(base_url), api_key, model_name
 
 
 async def builder_service_key(organization_id: int) -> str:
@@ -61,7 +77,7 @@ async def builder_service_key(organization_id: int) -> str:
     The builder's own model calls do not depend on which providers the
     organization's agents are configured to use.
     """
-    override = _custom_builder_config()
+    override = await _custom_builder_config()
     if override is not None:
         _, api_key, model_name = override
         if not model_name:
@@ -97,7 +113,7 @@ async def _post_custom_completion(
 
 
 async def _completion_with_retry(**kwargs):
-    override = _custom_builder_config()
+    override = await _custom_builder_config()
     # Only inference is retried here; tool mutations have separate durable receipts.
     for attempt in range(3):
         try:
@@ -184,7 +200,7 @@ class BuilderChatModel(BaseChatModel):
             )
         except (httpx.HTTPError, MPSUnavailableError) as exc:
             provider_label = (
-                "custom" if _custom_builder_config() is not None else "dograh"
+                "custom" if (await _custom_builder_config()) is not None else "dograh"
             )
             failure = classify_exception(
                 exc, source=ErrorSource.LLM, provider=provider_label

@@ -126,9 +126,15 @@ async def health() -> HealthResponse:
         STACK_AUTH_PROJECT_ID,
         STACK_PUBLISHABLE_CLIENT_KEY,
     )
+    from api.services.configuration.platform_connections import (
+        resolve_agent_builder_connection,
+    )
     from api.utils.common import get_backend_endpoints, is_local_or_private_url
 
     backend_endpoint, _ = await get_backend_endpoints()
+    builder_custom_endpoint = bool(BUILDER_BASE_URL) or (
+        await resolve_agent_builder_connection() is not None
+    )
     # tunnel_url is set only when a Cloudflare tunnel was actually resolved: the
     # configured address isn't publicly reachable, but get_backend_endpoints found
     # a public tunnel URL for it. This is the URL the UI shows for inbound webhooks.
@@ -152,7 +158,7 @@ async def health() -> HealthResponse:
         force_turn_relay=FORCE_TURN_RELAY,
         signup_enabled=ENABLE_SIGNUP,
         billing_currency=BILLING_CURRENCY,
-        builder_custom_endpoint=bool(BUILDER_BASE_URL),
+        builder_custom_endpoint=builder_custom_endpoint,
         stack_project_id=STACK_AUTH_PROJECT_ID if is_stack else None,
         stack_publishable_client_key=(
             STACK_PUBLISHABLE_CLIENT_KEY if is_stack else None

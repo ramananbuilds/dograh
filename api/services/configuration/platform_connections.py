@@ -23,8 +23,14 @@ Nothing here returns them to a caller that serialises a response; use
 
 from typing import Any
 
+from loguru import logger
+
 from api.db import db_client
 from api.db.models import PlatformProviderConnectionModel
+
+# Reserved provider key for the platform-wide custom Agent Builder LLM config
+# stored in ``platform_provider_connections``. Never offered for org provisioning.
+AGENT_BUILDER_PROVIDER = "agent_builder"
 
 # Provider connections are copied into the client org under this name. The
 # client UI never shows it (Phase 5/7 own the client surface); it exists so an
@@ -114,10 +120,26 @@ async def materialize_org_connection(organization_id: int, *, provider: str) -> 
     return row.uuid
 
 
+async def resolve_agent_builder_connection() -> PlatformProviderConnectionModel | None:
+    """Active platform config for a custom Agent Builder LLM, if any."""
+    try:
+        rows = await db_client.list_platform_provider_connections(
+            provider=AGENT_BUILDER_PROVIDER, active_only=True
+        )
+    except Exception:
+        logger.opt(exception=True).warning(
+            "Could not load platform agent_builder config; falling back to env/MPS"
+        )
+        return None
+    return rows[0] if rows else None
+
+
 async def available_platform_providers() -> list[str]:
     """Providers the platform can currently provision, sorted, deduplicated."""
     connections = await db_client.list_platform_provider_connections(active_only=True)
-    return sorted({row.provider for row in connections})
+    return sorted(
+        {row.provider for row in connections if row.provider != AGENT_BUILDER_PROVIDER}
+    )
 
 
 async def materialize_or_reuse_org_connection(
