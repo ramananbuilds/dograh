@@ -28,12 +28,17 @@ from loguru import logger
 from sqlalchemy import select
 
 from api.db import db_client
-from api.db.models import OrganizationModel, OrganizationProvisioningModel
+from api.db.models import (
+    OrganizationModel,
+    OrganizationProvisioningModel,
+    ProviderConnectionModel,
+)
 from api.db.organization_provisioning_client import (
     STATUS_FAILED,
     STATUS_PROVISIONED,
 )
 from api.services.configuration.defaults import DEFAULT_SERVICE_PROVIDERS
+from api.services.configuration.model_connections import connection_provider
 from api.services.configuration.platform_connections import (
     AGENT_BUILDER_PROVIDER,
     available_platform_providers,
@@ -74,13 +79,40 @@ async def is_organization_provisioned(organization_id: int) -> bool:
     """
     try:
         return await db_client.is_provisioning_gated(organization_id)
-    except Exception:
+    except Exception:  # noqa: BLE001 - fails open onto remaining quota checks
         logger.opt(exception=True).warning(
             "Failed to read provisioning state for organization {}; allowing the "
             "run to reach the remaining quota checks",
             organization_id,
         )
         return True
+
+
+def _is_backfilled_row(row: OrganizationProvisioningModel | None) -> bool:
+    if row is None:
+        return False
+    raw_detail = getattr(row, "detail", None)
+    detail = raw_detail.strip() if isinstance(raw_detail, str) else ""
+    return getattr(row, "provisioned_by", None) is None and detail.startswith(
+        "Backfilled:"
+    )
+
+
+def _serialize_org_provider(row: ProviderConnectionModel) -> dict[str, Any]:
+    return {
+        "uuid": str(row.uuid),
+        "name": row.name,
+        "provider": connection_provider(row.provider),
+        "is_active": bool(row.is_active),
+    }
+
+
+async def _org_configured_providers(organization_id: int) -> list[dict[str, Any]]:
+    """Redacted list of provider connections configured inside ``organization_id``."""
+    connections = await db_client.list_provider_connections(
+        organization_id, active_only=False
+    )
+    return [_serialize_org_provider(row) for row in connections]
 
 
 async def provisioning_status(organization_id: int) -> dict[str, Any]:
@@ -94,6 +126,8 @@ async def provisioning_status(organization_id: int) -> dict[str, Any]:
         "provisioned_at": (
             row.provisioned_at.isoformat() if row and row.provisioned_at else None
         ),
+        "is_backfilled": _is_backfilled_row(row),
+        "configured_providers": await _org_configured_providers(organization_id),
         "available_providers": await available_platform_providers(),
     }
 
@@ -197,6 +231,13 @@ async def provision_organization(
     existing = await db_client.get_provisioning_status(organization_id)
     if existing == STATUS_PROVISIONED and not force:
         return await provisioning_status(organization_id)
+    if force:
+        existing_row = await db_client.get_organization_provisioning(organization_id)
+        if _is_backfilled_row(existing_row):
+            raise ProvisioningError(
+                "Backfilled operator workspace cannot be re-provisioned as a client organization.",
+                status_code=409,
+            )
 
     active_connections = [
         row
@@ -343,11 +384,76 @@ async def list_pending_provisioning() -> list[dict[str, Any]]:
     return rows
 
 
+async def list_provisioning_overview() -> dict[str, Any]:
+    """All organizations (pending, failed, and provisioned) plus active platform providers."""
+    available = await available_platform_providers()
+    async with db_client.async_session() as session:
+        orgs = (
+            (
+                await session.execute(
+                    select(OrganizationModel).order_by(OrganizationModel.id.desc())
+                )
+            )
+            .scalars()
+            .all()
+        )
+        states = (
+            (await session.execute(select(OrganizationProvisioningModel)))
+            .scalars()
+            .all()
+        )
+        connections = (
+            (
+                await session.execute(
+                    select(ProviderConnectionModel).order_by(
+                        ProviderConnectionModel.created_at,
+                        ProviderConnectionModel.id,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+    state_by_org = {state.organization_id: state for state in states}
+    connections_by_org: dict[int, list[dict[str, Any]]] = {}
+    for conn in connections:
+        connections_by_org.setdefault(conn.organization_id, []).append(
+            _serialize_org_provider(conn)
+        )
+
+    items: list[dict[str, Any]] = []
+    for org in orgs:
+        state = state_by_org.get(org.id)
+        items.append(
+            {
+                "organization_id": org.id,
+                "provider_id": org.provider_id,
+                "created_at": org.created_at.isoformat() if org.created_at else None,
+                "status": state.status if state is not None else "pending",
+                "detail": state.detail if state is not None else None,
+                "provisioned_at": (
+                    state.provisioned_at.isoformat()
+                    if state and state.provisioned_at
+                    else None
+                ),
+                "is_backfilled": _is_backfilled_row(state),
+                "configured_providers": connections_by_org.get(org.id, []),
+                "available_providers": available,
+            }
+        )
+    return {
+        "available_providers": available,
+        "organizations": items,
+    }
+
+
 __all__ = [
     "DEFAULT_CONFIGURATION_NAME",
-    "ProvisioningError",
     "STATUS_FAILED",
+    "ProvisioningError",
     "list_pending_provisioning",
+    "list_provisioning_overview",
     "provision_organization",
     "provisioning_status",
 ]

@@ -28,6 +28,7 @@ from api.services.configuration.platform_connections import (
 from api.services.organization_provisioning import (
     ProvisioningError,
     list_pending_provisioning,
+    list_provisioning_overview,
     provision_organization,
     provisioning_status,
 )
@@ -249,6 +250,11 @@ async def delete_provider_connection(
 @router.get("/provisioning/pending")
 async def pending_provisioning(_user: UserModel = Admin) -> list[dict]:
     return await list_pending_provisioning()
+
+
+@router.get("/provisioning/organizations")
+async def provisioning_organizations(_user: UserModel = Admin) -> dict:
+    return await list_provisioning_overview()
 
 
 @router.get("/provisioning/{organization_id}")

@@ -20,6 +20,7 @@ from api.services.organization_provisioning import (
     ProvisioningError,
     is_organization_provisioned,
     list_pending_provisioning,
+    list_provisioning_overview,
     provision_organization,
     provisioning_status,
 )
@@ -278,3 +279,44 @@ async def test_provisioning_records_who_and_when(db_session):
     assert row.provisioned_by == user.id
     assert row.provisioned_at is not None
     assert "elevenlabs" in (row.detail or "")
+
+
+@pytest.mark.asyncio
+async def test_overview_lists_configured_providers_without_secrets_and_blocks_backfilled_force(
+    db_session,
+):
+    user, client_org = await _make_org(db_session, "overview-client")
+    _, operator_org = await _make_org(db_session, "overview-operator")
+    await db_session.record_provisioned(
+        operator_org.id,
+        detail="Backfilled: organization predates provisioning",
+        provisioned_by=None,
+    )
+    await _platform_connection(
+        db_session,
+        provider="elevenlabs",
+        credentials={"api_key": "super-secret-never-return"},
+    )
+    await provision_organization(client_org.id, provisioned_by=user.id)
+
+    overview = await list_provisioning_overview()
+    assert "elevenlabs" in overview["available_providers"]
+    assert "super-secret-never-return" not in str(overview)
+
+    by_id = {row["organization_id"]: row for row in overview["organizations"]}
+    client_row = by_id[client_org.id]
+    assert client_row["status"] == "provisioned"
+    assert client_row["is_backfilled"] is False
+    assert any(
+        conn["provider"] == "elevenlabs" and conn["is_active"] is True
+        for conn in client_row["configured_providers"]
+    )
+
+    operator_row = by_id[operator_org.id]
+    assert operator_row["is_backfilled"] is True
+
+    with pytest.raises(ProvisioningError) as excinfo:
+        await provision_organization(
+            operator_org.id, provisioned_by=user.id, force=True
+        )
+    assert excinfo.value.status_code == 409
