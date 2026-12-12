@@ -64,6 +64,7 @@ describe('OperatorAdminLinks', () => {
     expect(screen.getByRole('link', { name: 'Superadmin' }).getAttribute('href')).toBe('/superadmin');
     expect(screen.getByRole('link', { name: 'All runs' }).getAttribute('href')).toBe('/superadmin/runs');
     expect(screen.getByRole('link', { name: 'Provisioning' }).getAttribute('href')).toBe('/platform/provisioning');
+    expect(screen.getByRole('link', { name: 'Agent Builder' }).getAttribute('href')).toBe('/platform/provider-connections');
     expect(screen.getByRole('link', { name: 'Staff roles' }).getAttribute('href')).toBe('/platform/staff');
     expect(screen.getByRole('link', { name: 'Platform billing' }).getAttribute('href')).toBe('/platform/billing');
   });

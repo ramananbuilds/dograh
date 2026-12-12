@@ -300,7 +300,7 @@ export default function VoiceCatalogAdminPage() {
       actions={
         <div className="flex items-center gap-2">
           <Button variant="outline" asChild>
-            <Link href="/platform/provider-connections">Provider connections</Link>
+            <Link href="/provider-connections">Providers</Link>
           </Button>
           <Button variant="outline" onClick={() => void load()} disabled={loading}>
             <RefreshCw className={loading ? 'animate-spin' : undefined} />

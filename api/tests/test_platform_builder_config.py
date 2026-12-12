@@ -163,3 +163,90 @@ async def test_builder_config_requires_platform_admin():
     ) as client:
         response = await client.get("/platform/builder-config")
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_promote_org_provider_connection_creates_updates_and_guards_client_org(
+    db_session, monkeypatch
+):
+    user, _ = await db_session.get_or_create_user_by_provider_id("promote-test-user")
+    operator_org, _ = await db_session.get_or_create_organization_by_provider_id(
+        org_provider_id="promote-test-org", user_id=user.id
+    )
+    org_conn = await db_session.create_provider_connection(
+        operator_org.id,
+        name="Operator ElevenLabs",
+        provider="elevenlabs",
+        credentials={"api_key": "el-secret-key-1"},
+        connection_settings={"region": "us"},
+    )
+
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[require_platform_admin] = lambda: SimpleNamespace(
+        id=user.id,
+        is_superuser=True,
+        selected_organization_id=operator_org.id,
+    )
+
+    monkeypatch.setattr(
+        "api.routes.platform_providers.is_client_workspace",
+        lambda org_id: _async_bool(org_id != operator_org.id),
+    )
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        try:
+            promoted = await client.post(
+                f"/platform/provider-connections/from-org/{org_conn.uuid}"
+            )
+            assert promoted.status_code == 200
+            body = promoted.json()
+            assert body["name"] == "Operator ElevenLabs"
+            assert body["provider"] == "elevenlabs"
+            assert body["is_active"] is True
+            assert body["configured_credentials"] == ["api_key"]
+            assert body["connection_settings"] == {"region": "us"}
+            assert "el-secret-key-1" not in promoted.text
+
+            # Re-promoting after rotating credentials updates the existing platform row.
+            await db_session.update_provider_connection(
+                operator_org.id,
+                org_conn.uuid,
+                changes={
+                    "name": "Renamed ElevenLabs",
+                    "credentials": {"api_key": "el-secret-key-2"},
+                },
+            )
+            synced = await client.post(
+                f"/platform/provider-connections/from-org/{org_conn.uuid}"
+            )
+            assert synced.status_code == 200
+            assert synced.json()["uuid"] == body["uuid"]
+            assert synced.json()["name"] == "Renamed ElevenLabs"
+
+            stored = await db_session.get_platform_provider_connection(body["uuid"])
+            assert stored is not None
+            assert stored.credentials == {"api_key": "el-secret-key-2"}
+
+            # Reject when impersonating a client workspace.
+            app.dependency_overrides[require_platform_admin] = lambda: SimpleNamespace(
+                id=user.id,
+                is_superuser=True,
+                selected_organization_id=operator_org.id + 999,
+            )
+            blocked = await client.post(
+                f"/platform/provider-connections/from-org/{org_conn.uuid}"
+            )
+            assert blocked.status_code == 403
+        finally:
+            rows = await db_session.list_platform_provider_connections(
+                provider="elevenlabs", active_only=False
+            )
+            for row in rows:
+                await db_session.delete_platform_provider_connection(row.uuid)
+
+
+async def _async_bool(value: bool) -> bool:
+    return value

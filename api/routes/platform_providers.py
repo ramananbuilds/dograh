@@ -18,6 +18,8 @@ from api import constants
 from api.db import db_client
 from api.db.models import UserModel
 from api.services.auth.depends import require_platform_admin
+from api.services.auth.effective_roles import is_client_workspace
+from api.services.configuration.model_connections import connection_provider
 from api.services.configuration.platform_connections import (
     AGENT_BUILDER_PROVIDER,
     PlatformConnectionNotFound,
@@ -137,6 +139,62 @@ async def create_provider_connection(
         credentials=payload.credentials,
         connection_settings=payload.connection_settings,
     )
+    return _connection_response(row)
+
+
+@router.post("/provider-connections/from-org/{connection_uuid}")
+async def promote_org_provider_connection(
+    connection_uuid: str, user: UserModel = Admin
+) -> dict:
+    """Copy an operator workspace provider connection into platform provisioning."""
+    if not user.selected_organization_id:
+        raise HTTPException(
+            status_code=400, detail="Select an operator organization first"
+        )
+    if await is_client_workspace(user.selected_organization_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Switch out of client workspace before promoting provider connections",
+        )
+
+    org_conn = await db_client.get_provider_connection(
+        user.selected_organization_id, connection_uuid, active_only=False
+    )
+    if org_conn is None:
+        raise HTTPException(status_code=404, detail="Provider connection not found")
+    if not org_conn.is_active:
+        raise HTTPException(
+            status_code=422,
+            detail="Restore archived provider connection before enabling it for platform provisioning",
+        )
+
+    provider_name = connection_provider(org_conn.provider)
+    if provider_name.strip().lower() == AGENT_BUILDER_PROVIDER:
+        raise HTTPException(
+            status_code=422,
+            detail="Use /platform/builder-config to configure the Agent Builder LLM.",
+        )
+
+    credentials = dict(org_conn.credentials or {})
+    connection_settings = dict(org_conn.connection_settings or {})
+    existing = await db_client.list_platform_provider_connections(
+        provider=provider_name, active_only=False
+    )
+    if existing:
+        row = await db_client.update_platform_provider_connection(
+            existing[0].uuid,
+            name=org_conn.name,
+            credentials=credentials,
+            connection_settings=connection_settings,
+            is_active=True,
+        )
+    else:
+        row = await db_client.create_platform_provider_connection(
+            name=org_conn.name,
+            provider=provider_name,
+            credentials=credentials,
+            connection_settings=connection_settings,
+        )
     return _connection_response(row)
 
 

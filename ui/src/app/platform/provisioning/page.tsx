@@ -127,7 +127,7 @@ export default function ProvisioningPage() {
       actions={
         <div className="flex items-center gap-2">
           <Button variant="outline" asChild>
-            <Link href="/platform/provider-connections">Provider connections</Link>
+            <Link href="/provider-connections">Providers</Link>
           </Button>
           <Button variant="outline" onClick={() => void load()} disabled={loading}>
             <RefreshCw className={loading ? 'animate-spin' : undefined} />
@@ -144,11 +144,11 @@ export default function ProvisioningPage() {
               No active platform provider connections configured
             </CardTitle>
             <CardDescription>
-              Provisioning copies the platform&apos;s active provider credentials into each client organization. Add at least one active connection under{' '}
-              <Link href="/platform/provider-connections" className="font-medium underline">
-                Provider connections
+              Provisioning copies the platform&apos;s active provider credentials into each client organization. Add a provider and enable it for clients under{' '}
+              <Link href="/provider-connections" className="font-medium underline">
+                Providers
               </Link>{' '}
-              (in the Add platform connection section) to enable Provision.
+              (in the Client provisioning providers section) to enable Provision.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -157,8 +157,11 @@ export default function ProvisioningPage() {
           <CardHeader>
             <CardTitle className="text-base">Available platform providers</CardTitle>
             <CardDescription>
-              A new organization is provisioned onto the first of these. Add more under
-              Platform provider connections.
+              A new organization is provisioned onto the first of these. Enable more under{' '}
+              <Link href="/provider-connections" className="underline">
+                Providers
+              </Link>
+              .
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">

@@ -3,8 +3,8 @@
 import {
   Activity,
   AudioLines,
+  Bot,
   CreditCard,
-  Plug,
   ServerCog,
   Shield,
   Users,
@@ -52,9 +52,9 @@ export const PLATFORM_NAV_ITEMS: readonly PlatformNavItem[] = [
     allowedRoles: ['superadmin'],
   },
   {
-    title: 'Provider connections',
+    title: 'Agent Builder',
     url: '/platform/provider-connections',
-    icon: Plug,
+    icon: Bot,
     allowedRoles: ['superadmin'],
   },
   {

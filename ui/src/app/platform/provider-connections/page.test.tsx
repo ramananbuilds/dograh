@@ -2,27 +2,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const listConnections = vi.fn();
-const createConnection = vi.fn();
-const updateConnection = vi.fn();
-const deleteConnection = vi.fn();
 const clientGet = vi.fn();
 const clientPut = vi.fn();
 const clientDelete = vi.fn();
 const refreshAppConfig = vi.fn();
-
-vi.mock('@/client/sdk.gen', () => ({
-  listProviderConnectionsApiV1PlatformProviderConnectionsGet: (...a: unknown[]) =>
-    listConnections(...a),
-  createProviderConnectionApiV1PlatformProviderConnectionsPost: (...a: unknown[]) =>
-    createConnection(...a),
-  updateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatch: (
-    ...a: unknown[]
-  ) => updateConnection(...a),
-  deleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDelete: (
-    ...a: unknown[]
-  ) => deleteConnection(...a),
-}));
 
 vi.mock('@/client/client.gen', () => ({
   client: {
@@ -44,7 +27,6 @@ import PlatformProviderConnectionsPage from '@/app/platform/provider-connections
 
 beforeEach(() => {
   vi.clearAllMocks();
-  listConnections.mockResolvedValue({ data: [] });
   clientGet.mockResolvedValue({
     data: {
       effective_source: 'mps',
