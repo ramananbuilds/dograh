@@ -103,6 +103,7 @@ class HealthResponse(BaseModel):
     force_turn_relay: bool
     signup_enabled: bool
     billing_currency: str = "INR"
+    builder_custom_endpoint: bool = False
     # Public Stack Auth client config — only populated when auth_provider == "stack".
     # The UI reads these at runtime to initialize Stack, so they no longer need to
     # be baked into the browser bundle at build time. Both are public values.
@@ -117,6 +118,7 @@ async def health() -> HealthResponse:
         AUTH_PROVIDER,
         BACKEND_API_ENDPOINT,
         BILLING_CURRENCY,
+        BUILDER_BASE_URL,
         DEPLOYMENT_MODE,
         ENABLE_COTURN,
         ENABLE_SIGNUP,
@@ -150,6 +152,7 @@ async def health() -> HealthResponse:
         force_turn_relay=FORCE_TURN_RELAY,
         signup_enabled=ENABLE_SIGNUP,
         billing_currency=BILLING_CURRENCY,
+        builder_custom_endpoint=bool(BUILDER_BASE_URL),
         stack_project_id=STACK_AUTH_PROJECT_ID if is_stack else None,
         stack_publishable_client_key=(
             STACK_PUBLISHABLE_CLIENT_KEY if is_stack else None

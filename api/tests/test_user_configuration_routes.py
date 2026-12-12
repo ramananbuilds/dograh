@@ -59,6 +59,7 @@ def test_preferences_are_saved_and_submitted_model_fields_are_ignored():
             "api.routes.user.upsert_organization_preferences",
             new=AsyncMock(return_value=preferences),
         ) as upsert_preferences,
+        patch("api.routes.user.is_client_workspace", new=AsyncMock(return_value=False)),
     ):
         mock_db.get_organization_by_id = AsyncMock(return_value=None)
         response = client.put(
@@ -102,6 +103,7 @@ def test_preference_only_update_does_not_require_model_settings():
             "api.routes.user.upsert_organization_preferences",
             new=AsyncMock(return_value=preferences),
         ) as upsert_preferences,
+        patch("api.routes.user.is_client_workspace", new=AsyncMock(return_value=False)),
     ):
         mock_db.get_organization_by_id = AsyncMock(return_value=None)
         response = client.put(
@@ -112,3 +114,27 @@ def test_preference_only_update_does_not_require_model_settings():
     assert response.json()["timezone"] == "Europe/Rome"
     assert preferences.timezone == "Europe/Rome"
     upsert_preferences.assert_awaited_once()
+
+
+def test_client_workspace_hides_legacy_organization_pricing():
+    client = TestClient(_make_test_app())
+    preferences = SimpleNamespace(test_phone_number=None, timezone=None)
+    org = SimpleNamespace(price_per_second_usd=0.05)
+    with (
+        patch("api.routes.user.db_client") as mock_db,
+        patch(
+            "api.routes.user.get_resolved_ai_model_configuration",
+            new=AsyncMock(return_value=_resolved()),
+        ),
+        patch(
+            "api.routes.user.get_organization_preferences",
+            new=AsyncMock(return_value=preferences),
+        ),
+        patch("api.routes.user.is_client_workspace", new=AsyncMock(return_value=True)),
+    ):
+        mock_db.get_organization_by_id = AsyncMock(return_value=org)
+        response = client.get("/user/configurations/user")
+
+    assert response.status_code == 200
+    assert response.json()["organization_pricing"] is None
+    mock_db.get_organization_by_id.assert_not_awaited()

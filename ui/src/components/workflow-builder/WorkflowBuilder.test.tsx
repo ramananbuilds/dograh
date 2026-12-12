@@ -3,10 +3,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import { WorkflowBuilder } from './WorkflowBuilder';
 
-const mocks = vi.hoisted(() => ({ signedIn: true, get: vi.fn(), open: vi.fn(), events: vi.fn(), cancel: vi.fn(), send: vi.fn(), save: vi.fn(), push: vi.fn(), token: vi.fn(async () => 'token'), dograhStatus: 'connected', deploymentMode: 'oss', refreshDograh: vi.fn() }));
+const mocks = vi.hoisted(() => ({ signedIn: true, get: vi.fn(), open: vi.fn(), events: vi.fn(), cancel: vi.fn(), send: vi.fn(), save: vi.fn(), push: vi.fn(), token: vi.fn(async () => 'token'), dograhStatus: 'connected', deploymentMode: 'oss', builderCustomEndpoint: false, refreshDograh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('@/context/DograhAccountContext', () => ({ useDograhAccount: () => ({ status: mocks.dograhStatus, refresh: mocks.refreshDograh }) }));
-vi.mock('@/context/AppConfigContext', () => ({ useAppConfig: () => ({ config: { deploymentMode: mocks.deploymentMode } }) }));
+vi.mock('@/context/AppConfigContext', () => ({ useAppConfig: () => ({ config: { deploymentMode: mocks.deploymentMode, builderCustomEndpoint: mocks.builderCustomEndpoint } }) }));
 vi.mock('@/context/OnboardingContext', () => ({ useOnboarding: () => ({ loading: false, hasCompletedAction: () => false, markActionCompleted: vi.fn() }) }));
 vi.mock('@/components/model-connections/DograhAccountConnect', () => ({
     DograhAccountConnectFlow: ({ onConnected }: { onConnected: () => Promise<void> }) => <button onClick={() => void onConnected()}>Approve on Dograh</button>,
@@ -31,6 +31,7 @@ beforeEach(() => {
     mocks.signedIn = true;
     mocks.dograhStatus = 'connected';
     mocks.deploymentMode = 'oss';
+    mocks.builderCustomEndpoint = false;
     Element.prototype.scrollIntoView = vi.fn();
     window.history.replaceState({}, '', '/workflow/create?session=retained-session');
     mocks.get.mockResolvedValue({ data: session });
@@ -215,6 +216,22 @@ it('reconnects to a restored run and stops work through the server', async () =>
     expect(mocks.send).not.toHaveBeenCalled();
 });
 
+it('bypasses the Dograh gate and setup modal when builderCustomEndpoint is enabled', async () => {
+    mocks.dograhStatus = 'missing';
+    mocks.deploymentMode = 'saas';
+    mocks.builderCustomEndpoint = true;
+    window.history.replaceState({}, '', '/workflow/create');
+    render(<WorkflowBuilder />);
+
+    expect(screen.queryByRole('region', { name: 'Agent builder setup' })).toBeNull();
+    const composer = await screen.findByRole('textbox');
+    fireEvent.change(composer, { target: { value: 'Build a receptionist' } });
+    fireEvent.keyDown(composer, { key: 'Enter' });
+
+    await waitFor(() => expect(mocks.send).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 it('resumes progress from the last event without resending the user message', async () => {
     mocks.send.mockImplementation(async () => ({ stream: (async function* () {
         yield { type: 'run', run_id: 'running' };
@@ -352,4 +369,20 @@ it('holds sending until the Dograh status is known', async () => {
     expect((screen.getByRole('button', { name: 'Send message' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.keyDown(composer, { key: 'Enter' });
     expect(mocks.send).not.toHaveBeenCalled();
+});
+
+it('bypasses the Dograh gate and setup modal when builderCustomEndpoint is enabled', async () => {
+    mocks.dograhStatus = 'missing';
+    mocks.deploymentMode = 'saas';
+    mocks.builderCustomEndpoint = true;
+    window.history.replaceState({}, '', '/workflow/create');
+    render(<WorkflowBuilder />);
+
+    expect(screen.queryByRole('region', { name: 'Agent builder setup' })).toBeNull();
+    const composer = await screen.findByRole('textbox');
+    fireEvent.change(composer, { target: { value: 'Build a receptionist' } });
+    fireEvent.keyDown(composer, { key: 'Enter' });
+
+    await waitFor(() => expect(mocks.send).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog')).toBeNull();
 });

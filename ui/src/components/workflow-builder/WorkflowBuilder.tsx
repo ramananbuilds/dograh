@@ -17,6 +17,7 @@ import { QuestionCards } from '@/components/workflow-builder/QuestionCards';
 import { ToolApprovalCard } from '@/components/workflow-builder/ToolApprovalCard';
 import { useBuilderExecution } from '@/components/workflow-builder/useBuilderExecution';
 import { PostHogEvent } from '@/constants/posthog-events';
+import { useAppConfig } from '@/context/AppConfigContext';
 import { useEditorBasePath } from '@/context/useEditorBasePath';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
@@ -47,8 +48,9 @@ export function WorkflowBuilder({ workflowId, disabled = false, onSaved, onBusyC
     const openedTracked = useRef(false);
     const shownInterrupts = useRef<Set<string>>(new Set());
     // OSS users can compose a request before connecting their Dograh account.
+    const { config } = useAppConfig();
     const { dograh, selfHosted, checking: checkingDograh, ensureSetup, setupModal } = useModelSetup('builder');
-    const needsDograh = dograh.status === 'missing' || dograh.status === 'invalid';
+    const needsDograh = !config?.builderCustomEndpoint && (dograh.status === 'missing' || dograh.status === 'invalid');
     const showDograhGate = needsDograh && !selfHosted;
     const refreshDograh = dograh.refresh;
 

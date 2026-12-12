@@ -18,17 +18,18 @@ export function useModelSetup(source: 'builder' | 'call', enabled = true) {
     const scope = user ? `${user.id}:${organization}` : null;
     const { config } = useAppConfig();
     const selfHosted = config?.deploymentMode === 'oss';
-    const dograh = useDograhAccount(enabled && (selfHosted || source === 'builder'));
+    const customBuilder = source === 'builder' && Boolean(config?.builderCustomEndpoint);
+    const dograh = useDograhAccount(enabled && !customBuilder && (selfHosted || source === 'builder'));
     const { loading: onboardingLoading, loadFailed: onboardingUnavailable, hasCompletedAction, markActionCompleted } = useOnboarding();
     const [open, setOpen] = useState(false);
     const resolve = useRef<((proceed: boolean) => void) | null>(null);
     const dismissalKey: OnboardingActionKey = `model_setup_dismissed:${organization ?? ''}`;
     const dismissed = hasCompletedAction(dismissalKey);
-    const needsSetup = selfHosted && (dograh.status === 'missing' || dograh.status === 'invalid');
+    const needsSetup = !customBuilder && selfHosted && (dograh.status === 'missing' || dograh.status === 'invalid');
     // Wait for an in-flight dismissal read, but never block calls on an
     // unavailable optional preference. The context suppresses one-time UI
     // on failure; the backend still validates the configured providers.
-    const checking = authLoading || !user || !config || ((selfHosted || source === 'builder') && dograh.status === 'loading') || (needsSetup && source === 'call' && onboardingLoading && !onboardingUnavailable);
+    const checking = authLoading || !user || !config || (!customBuilder && (selfHosted || source === 'builder') && dograh.status === 'loading') || (needsSetup && source === 'call' && onboardingLoading && !onboardingUnavailable);
 
     // Closing the caller, navigating away, or switching organizations must
     // never resume an abandoned request or call under a different account.

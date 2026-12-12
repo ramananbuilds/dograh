@@ -15,6 +15,7 @@ interface AppConfig {
     turnEnabled: boolean;
     forceTurnRelay: boolean;
     billingCurrency?: string;
+    builderCustomEndpoint?: boolean;
     // Public URL when the deployment is reached through a Cloudflare tunnel
     // (host has no public IP); null for a directly-reachable deployment.
     tunnelUrl: string | null;
@@ -42,6 +43,7 @@ const defaultConfig: AppConfig = {
     turnEnabled: false,
     forceTurnRelay: false,
     billingCurrency: 'INR',
+    builderCustomEndpoint: false,
     tunnelUrl: null,
     backendApiEndpoint: null,
     backendStatus: 'unreachable',
@@ -97,6 +99,7 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
                 billingCurrency: typeof data.billingCurrency === 'string' && data.billingCurrency.trim().length > 0
                     ? data.billingCurrency.trim().toUpperCase()
                     : 'INR',
+                builderCustomEndpoint: Boolean(data.builderCustomEndpoint),
                 tunnelUrl: typeof data.tunnelUrl === 'string' ? data.tunnelUrl : null,
                 backendApiEndpoint,
                 backendStatus,

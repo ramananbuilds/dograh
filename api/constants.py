@@ -90,6 +90,12 @@ ENABLE_PROMETHEUS_METRICS = (
 )
 BILLING_CURRENCY = (os.getenv("BILLING_CURRENCY", "INR") or "INR").strip().upper()
 
+# Optional OpenAI-compatible override for the workflow builder LLM.
+# When BUILDER_BASE_URL is empty, the builder uses Dograh MPS.
+BUILDER_BASE_URL = (os.getenv("BUILDER_BASE_URL", "") or "").strip()
+BUILDER_API_KEY = (os.getenv("BUILDER_API_KEY", "") or "").strip()
+BUILDER_MODEL = (os.getenv("BUILDER_MODEL", "") or "").strip()
+
 # Storage Configuration
 ENABLE_AWS_S3 = os.getenv("ENABLE_AWS_S3", "false").lower() == "true"
 

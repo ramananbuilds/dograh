@@ -783,3 +783,73 @@ async def test_postgres_checkpoint_survives_connections_and_excludes_concurrent_
     finally:
         async with db_client.builder_checkpointer(thread) as saver:
             await saver.adelete_thread(thread)
+
+
+@pytest.mark.asyncio
+async def test_custom_builder_endpoint_uses_openai_wire_format_without_mps(monkeypatch):
+    from fastapi import HTTPException
+
+    from api import constants
+    from api.services.workflow.builder_runtime import model as adapter
+
+    monkeypatch.setattr(constants, "BUILDER_BASE_URL", "https://llm.example/v1")
+    monkeypatch.setattr(constants, "BUILDER_API_KEY", "custom-secret")
+    monkeypatch.setattr(constants, "BUILDER_MODEL", "gpt-4.1")
+
+    captured = {}
+
+    class _FakeResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"model": "gpt-4.1", "choices": [{"message": {"content": "Done"}}]}
+
+    class _FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, *, json, headers):
+            captured["url"] = url
+            captured["json"] = json
+            captured["headers"] = headers
+            return _FakeResponse()
+
+    mps_find = AsyncMock()
+    mps_complete = AsyncMock()
+    monkeypatch.setattr(
+        adapter.mps_service_key_client, "find_runtime_service_key", mps_find
+    )
+    monkeypatch.setattr(
+        adapter.mps_service_key_client,
+        "create_agent_builder_completion",
+        mps_complete,
+    )
+    monkeypatch.setattr(adapter.httpx, "AsyncClient", _FakeAsyncClient)
+
+    assert await adapter.builder_service_key(2) == "custom-secret"
+    mps_find.assert_not_awaited()
+
+    chat_model = adapter.BuilderChatModel(organization_id=2, user_id="3")
+    result = await chat_model.ainvoke([HumanMessage(content="Build an agent")])
+    assert result.content == "Done"
+    assert captured["url"] == "https://llm.example/v1/chat/completions"
+    assert captured["headers"]["Authorization"] == "Bearer custom-secret"
+    assert captured["json"]["model"] == "gpt-4.1"
+    assert captured["json"]["messages"] == [
+        {"role": "user", "content": "Build an agent"}
+    ]
+    mps_complete.assert_not_awaited()
+
+    monkeypatch.setattr(constants, "BUILDER_MODEL", "")
+    with pytest.raises(HTTPException) as excinfo:
+        await adapter.builder_service_key(2)
+    assert excinfo.value.status_code == 500

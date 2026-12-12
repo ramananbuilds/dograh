@@ -36,6 +36,7 @@ export async function GET() {
   let turnEnabled = false;
   let forceTurnRelay = false;
   let billingCurrency = "INR";
+  let builderCustomEndpoint = false;
   let tunnelUrl: string | null = null;
   let backendApiEndpoint: string | null = null;
   let backendStatus: "reachable" | "unreachable" = "unreachable";
@@ -60,6 +61,9 @@ export async function GET() {
       if (typeof reportedCurrency === "string" && reportedCurrency.trim().length > 0) {
         billingCurrency = reportedCurrency.trim().toUpperCase();
       }
+      builderCustomEndpoint = Boolean(
+        (data as { builder_custom_endpoint?: unknown }).builder_custom_endpoint,
+      );
       tunnelUrl = data.tunnel_url ?? null;
       backendApiEndpoint =
         typeof data.backend_api_endpoint === "string" &&
@@ -82,6 +86,7 @@ export async function GET() {
     turnEnabled,
     forceTurnRelay,
     billingCurrency,
+    builderCustomEndpoint,
     tunnelUrl,
     backendApiEndpoint,
     backend: {

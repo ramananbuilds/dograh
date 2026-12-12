@@ -174,8 +174,11 @@ async def get_user_configurations(
         if preferences.timezone is not None:
             masked_config["timezone"] = preferences.timezone
 
-    # Add organization pricing info if available
-    if user.selected_organization_id:
+    # Add legacy operator pricing info only for non-client organizations;
+    # client workspaces use local wallet/ledger rates instead of flat org rates.
+    if user.selected_organization_id and not await is_client_workspace(
+        user.selected_organization_id
+    ):
         org = await db_client.get_organization_by_id(user.selected_organization_id)
         if org and org.price_per_second_usd is not None:
             masked_config["organization_pricing"] = {
@@ -226,8 +229,11 @@ async def update_user_configurations(
         if preferences.timezone is not None:
             masked_config["timezone"] = preferences.timezone
 
-    # Add organization pricing info if available
-    if user.selected_organization_id:
+    # Add legacy operator pricing info only for non-client organizations;
+    # client workspaces use local wallet/ledger rates instead of flat org rates.
+    if user.selected_organization_id and not await is_client_workspace(
+        user.selected_organization_id
+    ):
         org = await db_client.get_organization_by_id(user.selected_organization_id)
         if org and org.price_per_second_usd is not None:
             masked_config["organization_pricing"] = {
