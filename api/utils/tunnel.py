@@ -8,6 +8,8 @@ from typing import Optional
 import aiohttp
 from loguru import logger
 
+from api.constants import CLOUDFLARED_METRICS_URL
+
 _PROBE_TIMEOUT_SECONDS = 1.5
 _NEGATIVE_CACHE_TTL_SECONDS = 60.0
 
@@ -59,10 +61,11 @@ class TunnelURLProvider:
         if now < cls._negative_cache_until:
             return None
 
+        metrics_url = CLOUDFLARED_METRICS_URL
+        if not metrics_url:
+            return None
+
         try:
-            # Try to connect to cloudflared metrics endpoint
-            # The service name in docker-compose is 'cloudflared'
-            metrics_url = "http://cloudflared:2000/metrics"
 
             async def _fetch() -> Optional[tuple[str, str]]:
                 async with aiohttp.ClientSession() as session:

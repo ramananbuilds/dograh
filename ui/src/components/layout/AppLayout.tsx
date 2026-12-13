@@ -7,6 +7,7 @@ import React, { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
+import { AssistantLauncher } from "@/components/workflow-builder/AssistantLauncher";
 import { useAppConfig } from "@/context/AppConfigContext";
 import { LeadFormsProvider } from "@/context/LeadFormsContext";
 
@@ -22,6 +23,9 @@ function AppHeader() {
           <Menu className="h-5 w-5" />
         </Button>
         <Link href="/" className="text-lg font-bold md:hidden">Dograh</Link>
+      </div>
+      <div className="flex items-center gap-3">
+        <AssistantLauncher />
       </div>
     </header>
   );
@@ -91,8 +95,10 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
   // Always render SidebarProvider to keep the component tree shape consistent
   // across route changes (avoids React hooks ordering violations during navigation).
+  // Start collapsed (icon rail) on each fresh load; expanding persists within the
+  // session (the provider lives in the root layout) but resets on a hard reload.
   return (
-    <SidebarProvider defaultOpen>
+    <SidebarProvider defaultOpen={false}>
       {shouldShowSidebar ? (
         <LeadFormsProvider>
           <div className="flex min-h-screen w-full">

@@ -503,6 +503,30 @@ export type BodyTranscribeAudioApiV1WorkflowRecordingsTranscribePost = {
 };
 
 /**
+ * BuilderApprovalDetail
+ *
+ * One row of an approval card: a labelled value, or a change from one to another.
+ */
+export type BuilderApprovalDetail = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Value
+     */
+    value?: unknown;
+    /**
+     * Before
+     */
+    before?: unknown;
+    /**
+     * After
+     */
+    after?: unknown;
+};
+
+/**
  * BuilderCancelResponse
  */
 export type BuilderCancelResponse = {
@@ -510,6 +534,122 @@ export type BuilderCancelResponse = {
      * Cancel Requested
      */
     cancel_requested: boolean;
+};
+
+/**
+ * BuilderChecklistItem
+ */
+export type BuilderChecklistItem = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Kind
+     */
+    kind?: string;
+    /**
+     * Status
+     */
+    status?: 'open' | 'done';
+    /**
+     * Href
+     */
+    href?: string | null;
+};
+
+/**
+ * BuilderConfigUpdate
+ */
+export type BuilderConfigUpdate = {
+    /**
+     * Base Url
+     */
+    base_url?: string;
+    /**
+     * Model
+     */
+    model?: string;
+    /**
+     * Api Key
+     */
+    api_key?: string | null;
+    /**
+     * Clear Api Key
+     */
+    clear_api_key?: boolean;
+    /**
+     * Is Active
+     */
+    is_active?: boolean;
+};
+
+/**
+ * BuilderConversation
+ */
+export type BuilderConversation = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Status
+     */
+    status: 'open' | 'closed';
+    /**
+     * Read Only
+     */
+    read_only: boolean;
+    /**
+     * Workflow Id
+     */
+    workflow_id?: number | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Last Activity At
+     */
+    last_activity_at: string;
+    /**
+     * Expires At
+     */
+    expires_at?: string | null;
+    /**
+     * Changes Summary
+     */
+    changes_summary?: string;
+    /**
+     * Continued From
+     */
+    continued_from?: string | null;
+    /**
+     * Can Restore
+     */
+    can_restore?: boolean;
+    /**
+     * Can Undo
+     */
+    can_undo?: boolean;
+};
+
+/**
+ * BuilderConversationList
+ */
+export type BuilderConversationList = {
+    /**
+     * Conversations
+     */
+    conversations: Array<BuilderConversation>;
 };
 
 /**
@@ -523,7 +663,7 @@ export type BuilderInterrupt = {
     /**
      * Kind
      */
-    kind: 'questions' | 'plan_approval' | 'mcp' | 'tool_approval';
+    kind: 'questions' | 'plan_approval' | 'mcp' | 'approval';
     brief?: CallBrief | null;
     /**
      * Brief Revision
@@ -534,6 +674,10 @@ export type BuilderInterrupt = {
      */
     questions?: Array<BuilderQuestion>;
     /**
+     * Skippable
+     */
+    skippable?: boolean;
+    /**
      * Tool Name
      */
     tool_name?: string | null;
@@ -543,6 +687,26 @@ export type BuilderInterrupt = {
     arguments?: {
         [key: string]: unknown;
     };
+    /**
+     * Action
+     */
+    action?: 'create_tool' | 'update_tool' | 'update_agent_settings' | 'replace_agent' | null;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Plain Language
+     */
+    plain_language?: string | null;
+    /**
+     * Details
+     */
+    details?: Array<BuilderApprovalDetail>;
+    /**
+     * Warning
+     */
+    warning?: string | null;
     /**
      * Operation
      */
@@ -558,13 +722,33 @@ export type BuilderInterrupt = {
      */
     tool_uuid?: string | null;
     /**
-     * Plain Language
-     */
-    plain_language?: string | null;
-    /**
      * Used By Count
      */
     used_by_count?: number | null;
+};
+
+/**
+ * BuilderMemory
+ */
+export type BuilderMemory = {
+    notes?: BuilderNotes;
+    /**
+     * Checklist
+     */
+    checklist?: Array<BuilderChecklistItem>;
+};
+
+/**
+ * BuilderMemoryUpdate
+ */
+export type BuilderMemoryUpdate = {
+    notes?: BuilderNotes | null;
+    /**
+     * Checklist
+     */
+    checklist?: {
+        [key: string]: 'open' | 'done';
+    } | null;
 };
 
 /**
@@ -583,6 +767,34 @@ export type BuilderMessage = {
      * Content
      */
     content: string;
+    /**
+     * Receipt
+     */
+    receipt?: string | null;
+    /**
+     * Card
+     */
+    card?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * BuilderNotes
+ */
+export type BuilderNotes = {
+    /**
+     * Purpose
+     */
+    purpose?: string;
+    /**
+     * Decisions
+     */
+    decisions?: string;
+    /**
+     * Findings
+     */
+    findings?: string;
 };
 
 /**
@@ -658,6 +870,26 @@ export type BuilderQuestion = {
 };
 
 /**
+ * BuilderRenameRequest
+ */
+export type BuilderRenameRequest = {
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * BuilderRevertResponse
+ */
+export type BuilderRevertResponse = {
+    /**
+     * Workflow Id
+     */
+    workflow_id: number;
+};
+
+/**
  * BuilderSaveRequest
  */
 export type BuilderSaveRequest = {
@@ -726,6 +958,41 @@ export type BuilderSession = {
      * Run Status
      */
     run_status?: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | null;
+    /**
+     * Holder
+     */
+    holder?: string | null;
+    /**
+     * Mode
+     */
+    mode?: 'assist' | 'plan' | 'build' | null;
+    /**
+     * Loaded Packs
+     */
+    loaded_packs?: Array<string>;
+    notes?: BuilderNotes;
+    /**
+     * Checklist
+     */
+    checklist?: Array<BuilderChecklistItem>;
+    /**
+     * Changes
+     */
+    changes?: {
+        [key: string]: number;
+    };
+    /**
+     * Receipts
+     */
+    receipts?: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Harness Version
+     */
+    harness_version?: number | null;
+    conversation?: BuilderConversation | null;
+    previous?: BuilderConversation | null;
 };
 
 /**
@@ -774,8 +1041,16 @@ export type BuilderTurnRequest = {
             [key: string]: Array<string>;
         };
     } | null;
+    /**
+     * Skip Questions
+     */
+    skip_questions?: boolean;
     approval?: BuilderPlanApproval | null;
     tool_approval?: BuilderToolApproval | null;
+    /**
+     * Capability
+     */
+    capability?: string | null;
 };
 
 /**
@@ -844,6 +1119,24 @@ export type CallBrief = {
      * Optional or deferred details resolved with a sensible default, stated so the customer can correct them.
      */
     assumptions?: Array<string>;
+    /**
+     * Built Now
+     *
+     * Requested actions the first draft performs with no setup, for example 'collects the caller's preferred time'.
+     */
+    built_now?: Array<string>;
+    /**
+     * Needs Setup
+     *
+     * Requested actions that are possible but need a connection, credential, number or setting first. Say what is needed, for example 'booking the slot: needs your booking system's API endpoint'.
+     */
+    needs_setup?: Array<string>;
+    /**
+     * Not Supported
+     *
+     * Requested actions the platform cannot do today, each with the closest alternative, for example 'sending an SMS confirmation: not available; a webhook after the call can trigger it in your system'.
+     */
+    not_supported?: Array<string>;
 };
 
 /**
@@ -1997,6 +2290,29 @@ export type DefaultModelConfigurationResponse = {
 };
 
 /**
+ * DialConfigurationRequest
+ *
+ * Request schema for Dial configuration.
+ *
+ * The API key is the only thing the customer supplies. Everything else the
+ * integration needs (the Dial account id, the Self-Hosted audio signing
+ * secret, the call-status webhook and its secret) is resolved from the
+ * account on save and stored as server-managed credentials.
+ */
+export type DialConfigurationRequest = {
+    /**
+     * Provider
+     */
+    provider?: 'dial';
+    /**
+     * Api Key
+     *
+     * Dial API key (starts with sk_live_)
+     */
+    api_key: string;
+};
+
+/**
  * DisplayOptions
  *
  * Conditional visibility rules.
@@ -2795,6 +3111,26 @@ export type HealthResponse = {
      * Signup Enabled
      */
     signup_enabled: boolean;
+    /**
+     * Billing Currency
+     */
+    billing_currency?: string;
+    /**
+     * Billing Upi Id
+     */
+    billing_upi_id?: string | null;
+    /**
+     * Billing Upi Name
+     */
+    billing_upi_name?: string | null;
+    /**
+     * Billing Bank Details
+     */
+    billing_bank_details?: string | null;
+    /**
+     * Builder Custom Endpoint
+     */
+    builder_custom_endpoint?: boolean;
     /**
      * Stack Project Id
      */
@@ -3701,6 +4037,18 @@ export type NodeTypesResponse = {
      * Node Types
      */
     node_types: Array<NodeSpec>;
+    /**
+     * Platform Variables
+     *
+     * Template variables Dograh sets in every run, test calls included (for example `workflow_run_id`), so a workflow never needs a value for them.
+     */
+    platform_variables?: Array<string>;
+    /**
+     * Pre Call Fetch Variables
+     *
+     * Template variables Dograh fills in when rendering the Start-node pre-call fetch request (`pre_call_fetch_*` fields).
+     */
+    pre_call_fetch_variables?: Array<string>;
 };
 
 /**
@@ -4797,6 +5145,14 @@ export type ProvisionRequest = {
      */
     provider?: string | null;
     /**
+     * Connection Uuids
+     */
+    connection_uuids?: Array<string> | null;
+    /**
+     * Sync Exact
+     */
+    sync_exact?: boolean;
+    /**
      * Force
      */
     force?: boolean;
@@ -5725,6 +6081,8 @@ export type TelephonyConfigurationCreateRequest = {
     } & AriConfigurationRequest) | ({
         provider: 'cloudonix';
     } & CloudonixConfigurationRequest) | ({
+        provider: 'dial';
+    } & DialConfigurationRequest) | ({
         provider: 'exotel';
     } & ExotelConfigurationRequest) | ({
         provider: 'plivo';
@@ -5905,6 +6263,8 @@ export type TelephonyConfigurationUpdateRequest = {
     } & AriConfigurationRequest) | ({
         provider: 'cloudonix';
     } & CloudonixConfigurationRequest) | ({
+        provider: 'dial';
+    } & DialConfigurationRequest) | ({
         provider: 'exotel';
     } & ExotelConfigurationRequest) | ({
         provider: 'plivo';
@@ -8807,6 +9167,38 @@ export type HandleCloudonixCdrApiV1TelephonyCloudonixCdrPostResponses = {
     200: unknown;
 };
 
+export type DialEventsApiV1TelephonyDialEventsAccountIdPostData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/api/v1/telephony/dial/events/{account_id}';
+};
+
+export type DialEventsApiV1TelephonyDialEventsAccountIdPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DialEventsApiV1TelephonyDialEventsAccountIdPostError = DialEventsApiV1TelephonyDialEventsAccountIdPostErrors[keyof DialEventsApiV1TelephonyDialEventsAccountIdPostErrors];
+
+export type DialEventsApiV1TelephonyDialEventsAccountIdPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type HandleExotelStatusCallbackApiV1TelephonyExotelStatusCallbackWorkflowRunIdPostData = {
     body?: never;
     path: {
@@ -9336,7 +9728,14 @@ export type OpenWorkflowBuilderSessionApiV1WorkflowBuilderWorkflowWorkflowIdSess
          */
         workflow_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * New
+         *
+         * Start a new conversation now
+         */
+        new?: boolean;
+    };
     url: '/api/v1/workflow/builder/workflow/{workflow_id}/session';
 };
 
@@ -9361,6 +9760,184 @@ export type OpenWorkflowBuilderSessionApiV1WorkflowBuilderWorkflowWorkflowIdSess
 };
 
 export type OpenWorkflowBuilderSessionApiV1WorkflowBuilderWorkflowWorkflowIdSessionPostResponse = OpenWorkflowBuilderSessionApiV1WorkflowBuilderWorkflowWorkflowIdSessionPostResponses[keyof OpenWorkflowBuilderSessionApiV1WorkflowBuilderWorkflowWorkflowIdSessionPostResponses];
+
+export type ListBuilderConversationsApiV1WorkflowBuilderConversationsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Workflow Id
+         *
+         * Omit to list conversations whose agent was never saved
+         */
+        workflow_id?: number | null;
+    };
+    url: '/api/v1/workflow/builder/conversations';
+};
+
+export type ListBuilderConversationsApiV1WorkflowBuilderConversationsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListBuilderConversationsApiV1WorkflowBuilderConversationsGetError = ListBuilderConversationsApiV1WorkflowBuilderConversationsGetErrors[keyof ListBuilderConversationsApiV1WorkflowBuilderConversationsGetErrors];
+
+export type ListBuilderConversationsApiV1WorkflowBuilderConversationsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderConversationList;
+};
+
+export type ListBuilderConversationsApiV1WorkflowBuilderConversationsGetResponse = ListBuilderConversationsApiV1WorkflowBuilderConversationsGetResponses[keyof ListBuilderConversationsApiV1WorkflowBuilderConversationsGetResponses];
+
+export type GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: number;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/workflow/{workflow_id}/memory';
+};
+
+export type GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetError = GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetErrors[keyof GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetErrors];
+
+export type GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderMemory;
+};
+
+export type GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetResponse = GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetResponses[keyof GetBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryGetResponses];
+
+export type UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchData = {
+    body: BuilderMemoryUpdate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: number;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/workflow/{workflow_id}/memory';
+};
+
+export type UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchError = UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchErrors[keyof UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchErrors];
+
+export type UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderMemory;
+};
+
+export type UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchResponse = UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchResponses[keyof UpdateBuilderMemoryApiV1WorkflowBuilderWorkflowWorkflowIdMemoryPatchResponses];
+
+export type DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Session Id
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/{session_id}';
+};
+
+export type DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteError = DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteErrors[keyof DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteErrors];
+
+export type DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteResponse = DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteResponses[keyof DeleteBuilderConversationApiV1WorkflowBuilderSessionIdDeleteResponses];
 
 export type GetBuilderSessionApiV1WorkflowBuilderSessionIdGetData = {
     body?: never;
@@ -9405,6 +9982,182 @@ export type GetBuilderSessionApiV1WorkflowBuilderSessionIdGetResponses = {
 };
 
 export type GetBuilderSessionApiV1WorkflowBuilderSessionIdGetResponse = GetBuilderSessionApiV1WorkflowBuilderSessionIdGetResponses[keyof GetBuilderSessionApiV1WorkflowBuilderSessionIdGetResponses];
+
+export type RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchData = {
+    body: BuilderRenameRequest;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Session Id
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/{session_id}';
+};
+
+export type RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchError = RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchErrors[keyof RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchErrors];
+
+export type RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderSession;
+};
+
+export type RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchResponse = RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchResponses[keyof RenameBuilderConversationApiV1WorkflowBuilderSessionIdPatchResponses];
+
+export type ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Session Id
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/{session_id}/continue';
+};
+
+export type ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostError = ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostErrors[keyof ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostErrors];
+
+export type ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderSession;
+};
+
+export type ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostResponse = ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostResponses[keyof ContinueBuilderConversationApiV1WorkflowBuilderSessionIdContinuePostResponses];
+
+export type UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Session Id
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/{session_id}/undo';
+};
+
+export type UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostError = UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostErrors[keyof UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostErrors];
+
+export type UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderRevertResponse;
+};
+
+export type UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostResponse = UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostResponses[keyof UndoBuilderEditApiV1WorkflowBuilderSessionIdUndoPostResponses];
+
+export type RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Session Id
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/workflow/builder/{session_id}/restore';
+};
+
+export type RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostError = RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostErrors[keyof RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostErrors];
+
+export type RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: BuilderRevertResponse;
+};
+
+export type RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostResponse = RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostResponses[keyof RestoreBuilderStartApiV1WorkflowBuilderSessionIdRestorePostResponses];
 
 export type SendBuilderTurnApiV1WorkflowBuilderSessionIdTurnPostData = {
     body: BuilderTurnRequest;
@@ -14885,6 +15638,54 @@ export type CreateProviderConnectionApiV1PlatformProviderConnectionsPostResponse
 
 export type CreateProviderConnectionApiV1PlatformProviderConnectionsPostResponse = CreateProviderConnectionApiV1PlatformProviderConnectionsPostResponses[keyof CreateProviderConnectionApiV1PlatformProviderConnectionsPostResponses];
 
+export type PromoteOrgProviderConnectionApiV1PlatformProviderConnectionsFromOrgConnectionUuidPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Connection Uuid
+         */
+        connection_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/platform/provider-connections/from-org/{connection_uuid}';
+};
+
+export type PromoteOrgProviderConnectionApiV1PlatformProviderConnectionsFromOrgConnectionUuidPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PromoteOrgProviderConnectionApiV1PlatformProviderConnectionsFromOrgConnectionUuidPostError = PromoteOrgProviderConnectionApiV1PlatformProviderConnectionsFromOrgConnectionUuidPostErrors[keyof PromoteOrgProviderConnectionApiV1PlatformProviderConnectionsFromOrgConnectionUuidPostErrors];
+
+export type PromoteOrgProviderConnectionApiV1PlatformProviderConnectionsFromOrgConnectionUuidPostResponses = {
+    /**
+     * Response Promote Org Provider Connection Api V1 Platform Provider Connections From Org  Connection Uuid  Post
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PromoteOrgProviderConnectionApiV1PlatformProviderConnectionsFromOrgConnectionUuidPostResponse = PromoteOrgProviderConnectionApiV1PlatformProviderConnectionsFromOrgConnectionUuidPostResponses[keyof PromoteOrgProviderConnectionApiV1PlatformProviderConnectionsFromOrgConnectionUuidPostResponses];
+
 export type DeleteProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidDeleteData = {
     body?: never;
     headers?: {
@@ -15025,6 +15826,49 @@ export type UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUu
 
 export type UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchResponse = UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchResponses[keyof UpdateProviderConnectionApiV1PlatformProviderConnectionsConnectionUuidPatchResponses];
 
+export type GetPlatformProviderCatalogApiV1PlatformProviderCatalogGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/platform/provider-catalog';
+};
+
+export type GetPlatformProviderCatalogApiV1PlatformProviderCatalogGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPlatformProviderCatalogApiV1PlatformProviderCatalogGetError = GetPlatformProviderCatalogApiV1PlatformProviderCatalogGetErrors[keyof GetPlatformProviderCatalogApiV1PlatformProviderCatalogGetErrors];
+
+export type GetPlatformProviderCatalogApiV1PlatformProviderCatalogGetResponses = {
+    /**
+     * Response Get Platform Provider Catalog Api V1 Platform Provider Catalog Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetPlatformProviderCatalogApiV1PlatformProviderCatalogGetResponse = GetPlatformProviderCatalogApiV1PlatformProviderCatalogGetResponses[keyof GetPlatformProviderCatalogApiV1PlatformProviderCatalogGetResponses];
+
 export type PendingProvisioningApiV1PlatformProvisioningPendingGetData = {
     body?: never;
     headers?: {
@@ -15067,6 +15911,49 @@ export type PendingProvisioningApiV1PlatformProvisioningPendingGetResponses = {
 };
 
 export type PendingProvisioningApiV1PlatformProvisioningPendingGetResponse = PendingProvisioningApiV1PlatformProvisioningPendingGetResponses[keyof PendingProvisioningApiV1PlatformProvisioningPendingGetResponses];
+
+export type ProvisioningOrganizationsApiV1PlatformProvisioningOrganizationsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/platform/provisioning/organizations';
+};
+
+export type ProvisioningOrganizationsApiV1PlatformProvisioningOrganizationsGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProvisioningOrganizationsApiV1PlatformProvisioningOrganizationsGetError = ProvisioningOrganizationsApiV1PlatformProvisioningOrganizationsGetErrors[keyof ProvisioningOrganizationsApiV1PlatformProvisioningOrganizationsGetErrors];
+
+export type ProvisioningOrganizationsApiV1PlatformProvisioningOrganizationsGetResponses = {
+    /**
+     * Response Provisioning Organizations Api V1 Platform Provisioning Organizations Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ProvisioningOrganizationsApiV1PlatformProvisioningOrganizationsGetResponse = ProvisioningOrganizationsApiV1PlatformProvisioningOrganizationsGetResponses[keyof ProvisioningOrganizationsApiV1PlatformProvisioningOrganizationsGetResponses];
 
 export type GetProvisioningStatusApiV1PlatformProvisioningOrganizationIdGetData = {
     body?: never;
@@ -15163,6 +16050,231 @@ export type ProvisionApiV1PlatformProvisioningOrganizationIdPostResponses = {
 };
 
 export type ProvisionApiV1PlatformProvisioningOrganizationIdPostResponse = ProvisionApiV1PlatformProvisioningOrganizationIdPostResponses[keyof ProvisionApiV1PlatformProvisioningOrganizationIdPostResponses];
+
+export type CreateOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionPostData = {
+    body: ProviderConnectionCreate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+    };
+    query?: never;
+    url: '/api/v1/platform/provisioning/{organization_id}/provider-connection';
+};
+
+export type CreateOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionPostErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionPostError = CreateOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionPostErrors[keyof CreateOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionPostErrors];
+
+export type CreateOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionPostResponses = {
+    /**
+     * Response Create Org Provider Connection Api V1 Platform Provisioning  Organization Id  Provider Connection Post
+     *
+     * Successful Response
+     */
+    201: {
+        [key: string]: unknown;
+    };
+};
+
+export type CreateOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionPostResponse = CreateOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionPostResponses[keyof CreateOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionPostResponses];
+
+export type DeleteOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionConnectionUuidDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: number;
+        /**
+         * Connection Uuid
+         */
+        connection_uuid: string;
+    };
+    query?: never;
+    url: '/api/v1/platform/provisioning/{organization_id}/provider-connection/{connection_uuid}';
+};
+
+export type DeleteOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionConnectionUuidDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionConnectionUuidDeleteError = DeleteOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionConnectionUuidDeleteErrors[keyof DeleteOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionConnectionUuidDeleteErrors];
+
+export type DeleteOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionConnectionUuidDeleteResponses = {
+    /**
+     * Response Delete Org Provider Connection Api V1 Platform Provisioning  Organization Id  Provider Connection  Connection Uuid  Delete
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type DeleteOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionConnectionUuidDeleteResponse = DeleteOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionConnectionUuidDeleteResponses[keyof DeleteOrgProviderConnectionApiV1PlatformProvisioningOrganizationIdProviderConnectionConnectionUuidDeleteResponses];
+
+export type DeleteBuilderConfigApiV1PlatformBuilderConfigDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/platform/builder-config';
+};
+
+export type DeleteBuilderConfigApiV1PlatformBuilderConfigDeleteErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteBuilderConfigApiV1PlatformBuilderConfigDeleteError = DeleteBuilderConfigApiV1PlatformBuilderConfigDeleteErrors[keyof DeleteBuilderConfigApiV1PlatformBuilderConfigDeleteErrors];
+
+export type DeleteBuilderConfigApiV1PlatformBuilderConfigDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteBuilderConfigApiV1PlatformBuilderConfigDeleteResponse = DeleteBuilderConfigApiV1PlatformBuilderConfigDeleteResponses[keyof DeleteBuilderConfigApiV1PlatformBuilderConfigDeleteResponses];
+
+export type GetBuilderConfigApiV1PlatformBuilderConfigGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/platform/builder-config';
+};
+
+export type GetBuilderConfigApiV1PlatformBuilderConfigGetErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetBuilderConfigApiV1PlatformBuilderConfigGetError = GetBuilderConfigApiV1PlatformBuilderConfigGetErrors[keyof GetBuilderConfigApiV1PlatformBuilderConfigGetErrors];
+
+export type GetBuilderConfigApiV1PlatformBuilderConfigGetResponses = {
+    /**
+     * Response Get Builder Config Api V1 Platform Builder Config Get
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetBuilderConfigApiV1PlatformBuilderConfigGetResponse = GetBuilderConfigApiV1PlatformBuilderConfigGetResponses[keyof GetBuilderConfigApiV1PlatformBuilderConfigGetResponses];
+
+export type PutBuilderConfigApiV1PlatformBuilderConfigPutData = {
+    body: BuilderConfigUpdate;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+        /**
+         * X-Api-Key
+         */
+        'X-API-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/platform/builder-config';
+};
+
+export type PutBuilderConfigApiV1PlatformBuilderConfigPutErrors = {
+    /**
+     * Not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutBuilderConfigApiV1PlatformBuilderConfigPutError = PutBuilderConfigApiV1PlatformBuilderConfigPutErrors[keyof PutBuilderConfigApiV1PlatformBuilderConfigPutErrors];
+
+export type PutBuilderConfigApiV1PlatformBuilderConfigPutResponses = {
+    /**
+     * Response Put Builder Config Api V1 Platform Builder Config Put
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PutBuilderConfigApiV1PlatformBuilderConfigPutResponse = PutBuilderConfigApiV1PlatformBuilderConfigPutResponses[keyof PutBuilderConfigApiV1PlatformBuilderConfigPutResponses];
 
 export type GetClientCatalogApiV1VoiceCatalogGetData = {
     body?: never;
