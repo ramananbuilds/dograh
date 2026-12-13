@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { getBuilderSessionApiV1WorkflowBuilderSessionIdGet, openWorkflowBuilderSessionApiV1WorkflowBuilderWorkflowWorkflowIdSessionPost, saveBuilderSessionApiV1WorkflowBuilderSessionIdSavePost } from '@/client/sdk.gen';
 import type { BuilderSession, BuilderTurnRequest } from '@/client/types.gen';
+import { findTemplate } from '@/components/client/verticalTemplates';
 import { useModelSetup } from '@/components/onboarding/useModelSetup';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -46,11 +47,13 @@ export function WorkflowBuilder({ workflowId, disabled = false, onSaved, onBusyC
     const bottom = useRef<HTMLDivElement>(null);
     const composer = useRef<HTMLTextAreaElement>(null);
     const openedTracked = useRef(false);
+    const prefilledInitial = useRef(false);
     const shownInterrupts = useRef<Set<string>>(new Set());
     // OSS users can compose a request before connecting their Dograh account.
     const { config } = useAppConfig();
+    const isClientWorkspace = Boolean((user as { is_client_org?: boolean } | null)?.is_client_org);
     const { dograh, selfHosted, checking: checkingDograh, ensureSetup, setupModal } = useModelSetup('builder');
-    const needsDograh = !config?.builderCustomEndpoint && (dograh.status === 'missing' || dograh.status === 'invalid');
+    const needsDograh = !isClientWorkspace && !config?.builderCustomEndpoint && (dograh.status === 'missing' || dograh.status === 'invalid');
     const showDograhGate = needsDograh && !selfHosted;
     const refreshDograh = dograh.refresh;
 
@@ -82,8 +85,33 @@ export function WorkflowBuilder({ workflowId, disabled = false, onSaved, onBusyC
         if (!user) { setRestoring(false); return; }
         const controller = new AbortController();
         execution.detach(); setSession(null); setSessionId(''); setError(null); setRestoring(true);
-        const id = new URL(window.location.href).searchParams.get('session');
-        if (!workflowId && !id) { setSessionId(crypto.randomUUID()); setRestoring(false); }
+        const urlParams = new URL(window.location.href).searchParams;
+        const id = urlParams.get('session');
+        if (!workflowId && !id) {
+            setSessionId(crypto.randomUUID());
+            setRestoring(false);
+            if (!prefilledInitial.current) {
+                const templateId = urlParams.get('template');
+                const voiceName = urlParams.get('voiceName');
+                const voiceId = urlParams.get('voice');
+                const template = templateId ? findTemplate(templateId) : undefined;
+                const starterParts: string[] = [];
+                if (template) {
+                    starterParts.push(
+                        `Create a ${template.name} voice agent.\n\nRole & behavior:\n${template.prompt}\n\nOpening greeting:\n"${template.greeting}"`,
+                    );
+                }
+                if (voiceName) {
+                    starterParts.push(
+                        `Use the "${voiceName}" catalog voice${voiceId ? ` (voice ref: ${voiceId})` : ''}.`,
+                    );
+                }
+                if (starterParts.length > 0) {
+                    setInput(starterParts.join('\n\n'));
+                }
+                prefilledInitial.current = true;
+            }
+        }
         else {
             void (async () => {
                 try {
@@ -229,7 +257,7 @@ export function WorkflowBuilder({ workflowId, disabled = false, onSaved, onBusyC
                     </div>}
                     {error && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}
                         {!sessionId && !restoring && <Button variant="outline" size="sm" onClick={() => setRestoreAttempt(value => value + 1)}>Retry restoring conversation</Button>}
-                        {error.includes('Models page') && <Link href="/model-configurations" className="mt-2 block font-medium underline">Open Models page</Link>}
+                        {error.includes('Models page') && !isClientWorkspace && <Link href="/model-configurations" className="mt-2 block font-medium underline">Open Models page</Link>}
                     </div>}
                     {!busy && !awaitingUser && !showDograhGate && session?.can_continue && <Button variant="outline" disabled={disabled || saving || checkingDograh} onClick={() => void send()}>Resume building</Button>}
                     <div ref={bottom} />

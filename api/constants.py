@@ -89,6 +89,14 @@ ENABLE_PROMETHEUS_METRICS = (
     os.getenv("ENABLE_PROMETHEUS_METRICS", "false").lower() == "true"
 )
 BILLING_CURRENCY = (os.getenv("BILLING_CURRENCY", "INR") or "INR").strip().upper()
+BILLING_UPI_ID = (os.getenv("BILLING_UPI_ID", "") or "").strip() or None
+BILLING_UPI_NAME = (os.getenv("BILLING_UPI_NAME", "") or "").strip() or None
+BILLING_BANK_DETAILS = (os.getenv("BILLING_BANK_DETAILS", "") or "").strip() or None
+BILLING_UPI_ID = (os.getenv("BILLING_UPI_ID", "") or "").strip() or None
+BILLING_UPI_NAME = (os.getenv("BILLING_UPI_NAME", "") or "").strip() or None
+BILLING_BANK_DETAILS = (
+    os.getenv("BILLING_BANK_DETAILS", "") or ""
+).strip() or None
 
 # Optional OpenAI-compatible override for the workflow builder LLM.
 # When BUILDER_BASE_URL is empty, the builder uses Dograh MPS.

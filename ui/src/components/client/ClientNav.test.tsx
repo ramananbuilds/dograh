@@ -13,12 +13,6 @@ vi.mock('@/lib/auth', () => ({
   }),
 }));
 
-vi.mock('@/context/LeadFormsContext', () => ({
-  useLeadForms: () => ({
-    openHireExpert: vi.fn(),
-  }),
-}));
-
 import { render, screen, within } from '@testing-library/react';
 
 import { ClientNav } from '@/components/client/ClientNav';
@@ -84,5 +78,12 @@ describe('ClientNav', () => {
   it('renders its children', () => {
     render(<ClientNav><p>page body</p></ClientNav>);
     expect(screen.getByText('page body')).toBeTruthy();
+  });
+
+  it('does not expose upstream Hire an Expert CTA or duplicate logo label', () => {
+    render(<ClientNav>content</ClientNav>);
+    expect(screen.queryByRole('button', { name: /Hire an Expert/i })).toBeNull();
+    const brandLink = screen.getByRole('link', { name: 'Dograh' });
+    expect(brandLink.getAttribute('href')).toBe('/client/dashboard');
   });
 });

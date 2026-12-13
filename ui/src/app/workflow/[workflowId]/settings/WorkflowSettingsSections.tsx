@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SETTINGS_DOCUMENTATION_URLS } from "@/constants/documentation";
 import { useOrgConfig } from "@/context/OrgConfigContext";
 import { useUnsavedChanges, useUnsavedChangesContext } from "@/context/UnsavedChangesContext";
+import { useEditorBasePath } from "@/context/useEditorBasePath";
 import { useAudioPlayback } from "@/hooks/useAudioPlayback";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import logger from "@/lib/logger";
@@ -444,8 +445,10 @@ function GeneralSection({
                     <Settings className="h-4 w-4" />
                     General
                 </CardTitle>
-                <CardDescription>Agent name, call behavior, and turn detection.{" "}
-                    <a href={SETTINGS_DOCUMENTATION_URLS.general} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline">Learn more <ExternalLink className="h-3 w-3" /></a>
+                <CardDescription>Agent name, call behavior, and turn detection.
+                    {!useEditorBasePath().startsWith("/client") && (
+                        <>{" "}<a href={SETTINGS_DOCUMENTATION_URLS.general} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline">Learn more <ExternalLink className="h-3 w-3" /></a></>
+                    )}
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -1042,8 +1045,10 @@ export function TemplateVariablesSection({
                     Template Variables
                 </CardTitle>
                 <CardDescription>
-                    Variables available in workflow prompts via {`{{variable_name}}`} syntax for testing the workflow.{" "}
-                    <a href={SETTINGS_DOCUMENTATION_URLS.templateVariables} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline">Learn more <ExternalLink className="h-3 w-3" /></a>
+                    Variables available in workflow prompts via {`{{variable_name}}`} syntax for testing the workflow.
+                    {!useEditorBasePath().startsWith("/client") && (
+                        <>{" "}<a href={SETTINGS_DOCUMENTATION_URLS.templateVariables} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline">Learn more <ExternalLink className="h-3 w-3" /></a></>
+                    )}
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -1510,6 +1515,7 @@ export function WorkflowSettingsSections({
     saveTemplateContextVariables,
     saveDictionary,
 }: WorkflowSettingsSectionsProps) {
+    const isClientPortal = useEditorBasePath().startsWith("/client");
     const { dirtySections } = useUnsavedChangesContext();
     const [isEmbedDialogOpen, setIsEmbedDialogOpen] = useState(false);
     const hidden = hide.join(",");
@@ -1599,8 +1605,10 @@ export function WorkflowSettingsSections({
                                             Add to Website
                                         </CardTitle>
                                         <CardDescription>
-                                            Configure a widget to add this voice agent to your website.{" "}
-                                            <a href={SETTINGS_DOCUMENTATION_URLS.deployment} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline">Learn more <ExternalLink className="h-3 w-3" /></a>
+                                            Configure a widget to add this voice agent to your website.
+                                            {!isClientPortal && (
+                                                <>{" "}<a href={SETTINGS_DOCUMENTATION_URLS.deployment} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline">Learn more <ExternalLink className="h-3 w-3" /></a></>
+                                            )}
                                         </CardDescription>
                                     </CardHeader>
                                     <CardFooter className="border-t pt-6">

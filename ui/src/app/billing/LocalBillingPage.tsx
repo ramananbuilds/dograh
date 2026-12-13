@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, Loader2, RefreshCw, Wallet } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Copy, Loader2, RefreshCw, Wallet } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -32,17 +33,20 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useBillingCurrency } from '@/context/AppConfigContext';
+import { useAppConfig, useBillingCurrency } from '@/context/AppConfigContext';
 import { detailFromError } from '@/lib/apiError';
 import { useAuth } from '@/lib/auth';
 import { isAdminRole, useRole } from '@/lib/auth/roles';
 import { formatBillingMoney } from '@/lib/billingDisplay';
+import { copyTextToClipboard } from '@/lib/clipboard';
 
 interface WalletState {
   balance_usd: number;
   spent_usd: number;
   credited_usd: number;
   updated_at: string | null;
+  provisioning_status?: string;
+  is_client_org?: boolean;
 }
 
 interface LedgerRow {
@@ -93,6 +97,7 @@ const KIND_LABELS: Record<string, string> = {
 export default function LocalBillingPage() {
   const { user, loading: authLoading } = useAuth();
   const { role } = useRole();
+  const { config } = useAppConfig();
   const billingCurrency = useBillingCurrency();
   const money = (value: number | null | undefined) =>
     formatBillingMoney(value, billingCurrency, 2, 4);
@@ -179,18 +184,49 @@ export default function LocalBillingPage() {
 
   const balance = wallet?.balance_usd ?? 0;
   const isEmpty = balance <= 0;
+  const isClientOrg =
+    wallet?.is_client_org ??
+    Boolean((user as { is_client_org?: boolean } | null)?.is_client_org);
+  const awaitingActivation =
+    isClientOrg &&
+    (wallet?.provisioning_status === 'pending' ||
+      wallet?.provisioning_status === 'failed');
 
   return (
     <PageLayout
       title="Billing"
       description="Your balance, what you have spent, and your invoices."
       actions={
-        <Button variant="outline" onClick={() => void load()} disabled={loading}>
-          <RefreshCw className={loading ? 'animate-spin' : undefined} />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          {!isClientOrg && user && (
+            <Button variant="outline" asChild>
+              <Link href="/billing/mps">MPS Credits</Link>
+            </Button>
+          )}
+          <Button variant="outline" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className={loading ? 'animate-spin' : undefined} />
+            Refresh
+          </Button>
+        </div>
       }
     >
+      {awaitingActivation && (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm"
+        >
+          <p className="font-medium">
+            {wallet?.provisioning_status === 'failed'
+              ? 'Workspace activation needs attention'
+              : 'Workspace awaiting activation'}
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            {wallet?.provisioning_status === 'failed'
+              ? 'Provider setup encountered an issue on this workspace. Please contact your platform administrator.'
+              : 'Your account is pending provider activation by the platform administrator before live calls can run. You can still build agents and request wallet credit below.'}
+          </p>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
@@ -235,6 +271,51 @@ export default function LocalBillingPage() {
           title="Add credit"
           description="Pay by UPI or bank transfer, then submit the reference here. Credit is added once the transfer is verified."
         >
+          <div className="mb-4 rounded-md border bg-muted/40 p-3 text-sm">
+            {config?.billingUpiId || config?.billingBankDetails ? (
+              <div className="space-y-1.5">
+                {config.billingUpiId && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">UPI ID:</span>
+                    <code className="rounded bg-background px-1.5 py-0.5 font-mono text-xs">
+                      {config.billingUpiId}
+                    </code>
+                    {config.billingUpiName && (
+                      <span className="text-muted-foreground">
+                        ({config.billingUpiName})
+                      </span>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-xs"
+                      onClick={() => {
+                        void copyTextToClipboard(config.billingUpiId!).then(
+                          () => toast.success('UPI ID copied'),
+                          () => toast.error('Could not copy UPI ID'),
+                        );
+                      }}
+                    >
+                      <Copy className="mr-1 h-3 w-3" />
+                      Copy
+                    </Button>
+                  </div>
+                )}
+                {config.billingBankDetails && (
+                  <p className="text-muted-foreground">
+                    <span className="font-medium text-foreground">Bank transfer:</span>{' '}
+                    {config.billingBankDetails}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-muted-foreground">
+                Transfer to the UPI ID or bank account provided by your workspace
+                administrator, then enter the UTR / payment reference below.
+              </p>
+            )}
+          </div>
           <div className="grid gap-4 sm:grid-cols-4 sm:items-end">
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">

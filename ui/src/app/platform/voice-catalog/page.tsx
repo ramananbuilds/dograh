@@ -12,6 +12,7 @@ import {
   getTiersApiV1VoiceCatalogAdminTiersGet,
   listEntriesApiV1VoiceCatalogAdminEntriesGet,
   listPricingApiV1VoiceCatalogAdminPricingGet,
+  listProviderConnectionsApiV1PlatformProviderConnectionsGet,
   updateEntryApiV1VoiceCatalogAdminEntriesEntryUuidPatch,
   upsertPricingApiV1VoiceCatalogAdminPricingPut,
 } from '@/client/sdk.gen';
@@ -88,6 +89,9 @@ export default function VoiceCatalogAdminPage() {
   const [entries, setEntries] = useState<CatalogEntry[]>([]);
   const [pricing, setPricing] = useState<PricingRow[]>([]);
   const [tiers, setTiers] = useState<Tier[]>(TIER_FALLBACK);
+  const [platformProviders, setPlatformProviders] = useState<
+    Array<{ provider: string; label: string }>
+  >([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -109,10 +113,13 @@ export default function VoiceCatalogAdminPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [entryRes, pricingRes, tierRes] = await Promise.all([
+      const [entryRes, pricingRes, tierRes, connRes] = await Promise.all([
         listEntriesApiV1VoiceCatalogAdminEntriesGet(),
         listPricingApiV1VoiceCatalogAdminPricingGet(),
         getTiersApiV1VoiceCatalogAdminTiersGet(),
+        listProviderConnectionsApiV1PlatformProviderConnectionsGet({
+          query: { include_inactive: false },
+        }),
       ]);
       if (entryRes.error) {
         toast.error(detailFromError(entryRes.error, 'Failed to load the catalog'));
@@ -128,6 +135,27 @@ export default function VoiceCatalogAdminPage() {
         // The tiers are a code-level product decision; the fallback above only
         // covers the window before this resolves.
         setTiers(tierRes.data as unknown as Tier[]);
+      }
+      if (!connRes.error && Array.isArray(connRes.data)) {
+        const seen = new Set<string>();
+        const providers: Array<{ provider: string; label: string }> = [];
+        for (const item of connRes.data) {
+          const slug = String(item.provider ?? '').trim();
+          if (!slug || seen.has(slug)) continue;
+          seen.add(slug);
+          const name = String(item.name ?? '').trim();
+          providers.push({
+            provider: slug,
+            label: name ? `${slug} — ${name}` : slug,
+          });
+        }
+        setPlatformProviders(providers);
+        if (providers.length > 0) {
+          setImportProvider((prev) =>
+            prev && (seen.has(prev) || prev !== 'elevenlabs') ? prev : providers[0].provider,
+          );
+          setDraft((prev) => (prev.provider ? prev : { ...prev, provider: providers[0].provider }));
+        }
       }
     } catch (error) {
       toast.error(detailFromError(error, 'Failed to load the catalog'));
@@ -314,7 +342,11 @@ export default function VoiceCatalogAdminPage() {
         description="What the platform pays per minute of audio. Operator only — never shown to a client."
       >
         {pricing.length === 0 ? (
-          <PricingForm onSave={handleRateSave} saving={saving} />
+          <PricingForm
+            onSave={handleRateSave}
+            saving={saving}
+            providers={platformProviders}
+          />
         ) : (
           <div className="space-y-3">
             {pricing.map((row) => (
@@ -324,9 +356,14 @@ export default function VoiceCatalogAdminPage() {
                 initialRate={String(row.base_rate_per_minute_usd)}
                 onSave={handleRateSave}
                 saving={saving}
+                providers={platformProviders}
               />
             ))}
-            <PricingForm onSave={handleRateSave} saving={saving} />
+            <PricingForm
+              onSave={handleRateSave}
+              saving={saving}
+              providers={platformProviders}
+            />
           </div>
         )}
       </PageSection>
@@ -336,11 +373,12 @@ export default function VoiceCatalogAdminPage() {
         description="Pull voices directly from an active platform provider connection into the catalog. Existing entries are skipped."
       >
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-48">
+          <div className="w-60">
             <Field label="Platform provider">
-              <Input
+              <ProviderFieldInput
                 value={importProvider}
-                onChange={(e) => setImportProvider(e.target.value)}
+                onChange={setImportProvider}
+                providers={platformProviders}
                 placeholder="elevenlabs"
               />
             </Field>
@@ -377,9 +415,10 @@ export default function VoiceCatalogAdminPage() {
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Provider">
-            <Input
+            <ProviderFieldInput
               value={draft.provider}
-              onChange={(e) => setDraft({ ...draft, provider: e.target.value })}
+              onChange={(provider) => setDraft({ ...draft, provider })}
+              providers={platformProviders}
               placeholder="elevenlabs"
             />
           </Field>
@@ -579,16 +618,88 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+const CUSTOM_PROVIDER = '__custom__';
+
+function ProviderFieldInput({
+  value,
+  onChange,
+  providers,
+  placeholder,
+  disabled = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  providers: Array<{ provider: string; label: string }>;
+  placeholder?: string;
+  disabled?: boolean;
+}) {
+  const known = new Set(providers.map((p) => p.provider));
+  const [customMode, setCustomMode] = useState(
+    () => Boolean(value && providers.length > 0 && !known.has(value)),
+  );
+
+  if (disabled || providers.length === 0) {
+    return (
+      <Input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        disabled={disabled}
+      />
+    );
+  }
+
+  const selectValue = !customMode && known.has(value) ? value : CUSTOM_PROVIDER;
+
+  return (
+    <div className="space-y-1.5">
+      <Select
+        value={selectValue}
+        onValueChange={(next) => {
+          if (next === CUSTOM_PROVIDER) {
+            setCustomMode(true);
+            if (known.has(value)) onChange('');
+          } else {
+            setCustomMode(false);
+            onChange(next);
+          }
+        }}
+      >
+        <SelectTrigger>
+          <SelectValue placeholder={placeholder ?? 'Select provider'} />
+        </SelectTrigger>
+        <SelectContent>
+          {providers.map((p) => (
+            <SelectItem key={p.provider} value={p.provider}>
+              {p.label}
+            </SelectItem>
+          ))}
+          <SelectItem value={CUSTOM_PROVIDER}>Custom provider…</SelectItem>
+        </SelectContent>
+      </Select>
+      {selectValue === CUSTOM_PROVIDER && (
+        <Input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder ?? 'provider slug'}
+        />
+      )}
+    </div>
+  );
+}
+
 function PricingForm({
   initialProvider = '',
   initialRate = '',
   onSave,
   saving,
+  providers = [],
 }: {
   initialProvider?: string;
   initialRate?: string;
   onSave: (provider: string, rate: string) => Promise<void>;
   saving: boolean;
+  providers?: Array<{ provider: string; label: string }>;
 }) {
   const billingCurrency = useBillingCurrency();
   const [provider, setProvider] = useState(initialProvider);
@@ -596,11 +707,12 @@ function PricingForm({
 
   return (
     <div className="flex flex-wrap items-end gap-2">
-      <div className="w-48">
+      <div className="w-56">
         <Field label="Provider">
-          <Input
+          <ProviderFieldInput
             value={provider}
-            onChange={(e) => setProvider(e.target.value)}
+            onChange={setProvider}
+            providers={providers}
             placeholder="elevenlabs"
             disabled={!!initialProvider}
           />

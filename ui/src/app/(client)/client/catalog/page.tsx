@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2, Search } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -223,6 +224,14 @@ export default function ClientCatalogPage() {
                       />
                     )}
                   </div>
+
+                  <Button asChild size="sm" variant="outline" className="w-full">
+                    <Link
+                      href={`/client/agents/new?voice=${encodeURIComponent(voice.uuid)}&voiceName=${encodeURIComponent(voice.name)}`}
+                    >
+                      Use voice
+                    </Link>
+                  </Button>
                 </CardContent>
               </Card>
             ))}

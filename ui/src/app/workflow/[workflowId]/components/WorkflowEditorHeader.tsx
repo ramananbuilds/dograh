@@ -393,7 +393,7 @@ export const WorkflowEditorHeader = ({
                     />
                 )}
 
-                {!isViewingHistoricalVersion && isAdminRole(role) && (
+                {!isViewingHistoricalVersion && isAdminRole(role) && !basePath.startsWith("/client") && (
                     <Button
                         variant="outline"
                         className="flex items-center gap-2 bg-transparent border-[#3a3a3a] hover:bg-[#2a2a2a] text-white"
@@ -481,10 +481,12 @@ export const WorkflowEditorHeader = ({
                     </DropdownMenuContent>
                 </DropdownMenu>
 
-                {/* GitHub star badge - desktop only */}
-                <div className="hidden md:block">
-                    <GitHubStarBadge className="border-[#3a3a3a] bg-[#2a2a2a] text-white [&_span]:bg-transparent" source="workflow_editor_header" />
-                </div>
+                {/* GitHub star badge - desktop only (operator portal) */}
+                {!basePath.startsWith("/client") && (
+                    <div className="hidden md:block">
+                        <GitHubStarBadge className="border-[#3a3a3a] bg-[#2a2a2a] text-white [&_span]:bg-transparent" source="workflow_editor_header" />
+                    </div>
+                )}
             </div>
         </div>
     );

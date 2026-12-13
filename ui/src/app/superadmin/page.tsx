@@ -2,8 +2,9 @@
 
 import { ArrowRight, List, Loader2 } from 'lucide-react';
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { client } from "@/client/client.gen";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,9 +26,55 @@ export default function SuperadminPage() {
     const [providerUserId, setProviderUserId] = useState("");
     const [email, setEmail] = useState("");
     const [deployment, setDeployment] = useState("default");
+    const [knownAccounts, setKnownAccounts] = useState<
+        Array<{ organization_id: number; owner_email: string; status: string }>
+    >([]);
     const [error, setError] = useState<{ target: ImpersonationTarget; message: string } | null>(null);
     const [loadingTarget, setLoadingTarget] = useState<ImpersonationTarget | null>(null);
     const { user, getAccessToken } = useAuth();
+
+    useEffect(() => {
+        if (!user) return;
+        let cancelled = false;
+        void (async () => {
+            try {
+                const res = await client.get({
+                    url: "/api/v1/platform/provisioning/organizations",
+                });
+                const data = res.data as
+                    | {
+                          organizations?: Array<{
+                              organization_id: number;
+                              owner_email?: string | null;
+                              status?: string;
+                          }>;
+                      }
+                    | undefined;
+                if (cancelled || !data?.organizations) return;
+                const seen = new Set<string>();
+                const accounts: Array<{
+                    organization_id: number;
+                    owner_email: string;
+                    status: string;
+                }> = [];
+                for (const org of data.organizations) {
+                    if (!org.owner_email || seen.has(org.owner_email)) continue;
+                    seen.add(org.owner_email);
+                    accounts.push({
+                        organization_id: org.organization_id,
+                        owner_email: org.owner_email,
+                        status: org.status ?? "pending",
+                    });
+                }
+                setKnownAccounts(accounts);
+            } catch {
+                // Non-critical convenience picker
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [user]);
 
     const handleImpersonate = async (target: ImpersonationTarget, value: string) => {
         const trimmedValue = value.trim();
@@ -159,6 +206,34 @@ export default function SuperadminPage() {
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={handleEmailImpersonate} className="space-y-4">
+                            {knownAccounts.length > 0 && (
+                                <div className="space-y-2">
+                                    <Label htmlFor="known-account">Quick select account</Label>
+                                    <Select
+                                        value={
+                                            knownAccounts.some((a) => a.owner_email === email)
+                                                ? email
+                                                : undefined
+                                        }
+                                        onValueChange={(value) => setEmail(value)}
+                                        disabled={loadingTarget !== null}
+                                    >
+                                        <SelectTrigger id="known-account">
+                                            <SelectValue placeholder="Choose a workspace owner…" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {knownAccounts.map((acc) => (
+                                                <SelectItem
+                                                    key={acc.organization_id}
+                                                    value={acc.owner_email}
+                                                >
+                                                    {acc.owner_email} (Org #{acc.organization_id} · {acc.status})
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
                             <div className="space-y-2">
                                 <Label htmlFor="email">Email Address</Label>
                                 <Input

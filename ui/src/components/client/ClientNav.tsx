@@ -8,7 +8,6 @@ import {
   LogOut,
   Megaphone,
   Settings,
-  UserRound,
   Users,
   Wand2,
 } from 'lucide-react';
@@ -18,7 +17,6 @@ import type { ReactNode } from 'react';
 
 import { BrandLogo } from '@/components/BrandLogo';
 import ThemeToggle from '@/components/ThemeSwitcher';
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,7 +26,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useLeadForms } from '@/context/LeadFormsContext';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
@@ -67,7 +64,6 @@ const NAV_ITEMS: readonly NavItem[] = [
 export function ClientNav({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  const { openHireExpert } = useLeadForms();
 
   const email =
     (user as { email?: string } | undefined)?.email ??
@@ -87,7 +83,7 @@ export function ClientNav({ children }: { children: ReactNode }) {
       <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col border-r border-border/60 bg-sidebar">
         <div className="flex h-14 items-center gap-2 px-4">
           <Link href="/client/dashboard" className="flex items-center gap-2">
-            <BrandLogo mark className="h-5" />
+            <BrandLogo mark alt="" className="h-5" />
             <span className="text-sm font-semibold tracking-tight">Dograh</span>
           </Link>
         </div>
@@ -157,22 +153,6 @@ export function ClientNav({ children }: { children: ReactNode }) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="icon"
-                  className="h-7 w-7 rounded-lg"
-                  onClick={() => openHireExpert('sidebar')}
-                  aria-label="Hire an Expert"
-                >
-                  <UserRound className="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top">
-                <p>Hire an Expert</p>
-              </TooltipContent>
-            </Tooltip>
           </div>
 
           <div className="flex justify-center">

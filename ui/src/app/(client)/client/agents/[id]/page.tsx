@@ -1,6 +1,6 @@
 'use client';
 
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import RenderWorkflow from '@/app/workflow/[workflowId]/RenderWorkflow';
@@ -29,10 +29,14 @@ import { WorkflowConfigurations } from '@/types/workflow-configurations';
  */
 export default function ClientAgentPage() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const workflowId = Number(params.id);
+  const version = searchParams.get('version');
+  const requestKey = `${workflowId}:${version ?? 'current'}`;
   const { user, redirectToLogin, loading: authLoading } = useAuth();
 
   const [loaded, setLoaded] = useState<{
+    key: string;
     workflow: WorkflowResponse;
     version?: WorkflowVersionResponse;
   }>();
@@ -43,8 +47,10 @@ export default function ClientAgentPage() {
     if (!authLoading && !user) redirectToLogin();
   }, [authLoading, user, redirectToLogin]);
 
+  const hasUser = Boolean(user);
+
   useEffect(() => {
-    if (authLoading || !user) return;
+    if (authLoading || !hasUser) return;
     if (!Number.isSafeInteger(workflowId) || workflowId < 1) {
       setError('Invalid agent id.');
       setLoading(false);
@@ -57,12 +63,25 @@ export default function ClientAgentPage() {
 
     const fetchWorkflow = async () => {
       try {
+        if (
+          version !== null &&
+          version !== 'latest' &&
+          (!/^[1-9]\d*$/.test(version) || !Number.isSafeInteger(Number(version)))
+        ) {
+          setError('Invalid agent version. Use a version number or "latest".');
+          return;
+        }
         const [response, versionResponse] = await Promise.all([
           getWorkflowApiV1WorkflowFetchWorkflowIdGet({ path: { workflow_id: workflowId } }),
-          getWorkflowVersionsApiV1WorkflowWorkflowIdVersionsGet({
-            path: { workflow_id: workflowId },
-            query: { status: 'published', limit: 1 },
-          }),
+          version === null
+            ? Promise.resolve(null)
+            : getWorkflowVersionsApiV1WorkflowWorkflowIdVersionsGet({
+                path: { workflow_id: workflowId },
+                query:
+                  version === 'latest'
+                    ? { status: 'published', limit: 1 }
+                    : { version_number: Number(version), limit: 1 },
+              }),
         ]);
         if (cancelled) return;
 
@@ -78,7 +97,12 @@ export default function ClientAgentPage() {
           setError(detailFromError(versionResponse.error, 'Failed to fetch agent version'));
           return;
         }
-        setLoaded({ workflow: response.data, version: versionResponse?.data?.[0] });
+        const selectedVersion = versionResponse?.data?.[0];
+        if (version !== null && !selectedVersion) {
+          setError('Agent version not found');
+          return;
+        }
+        setLoaded({ key: requestKey, workflow: response.data, version: selectedVersion });
       } catch {
         if (!cancelled) setError('Failed to fetch agent');
       } finally {
@@ -90,11 +114,11 @@ export default function ClientAgentPage() {
     return () => {
       cancelled = true;
     };
-  }, [workflowId, user, authLoading]);
+  }, [workflowId, version, requestKey, hasUser, authLoading]);
 
   const stableUser = useMemo(() => user, [user]);
-  const workflow = loaded?.workflow;
-  const selectedVersion = loaded?.version;
+  const workflow = loaded?.key === requestKey ? loaded.workflow : undefined;
+  const selectedVersion = loaded?.key === requestKey ? loaded.version : undefined;
   const definition = selectedVersion ? selectedVersion.workflow_json : workflow?.workflow_definition;
   const configurations = selectedVersion
     ? selectedVersion.workflow_configurations
@@ -103,7 +127,7 @@ export default function ClientAgentPage() {
     ? selectedVersion.template_context_variables
     : workflow?.template_context_variables;
 
-  if (authLoading || loading) return <SpinLoader />;
+  if (authLoading || loading || (!error && loaded?.key !== requestKey)) return <SpinLoader />;
 
   if (error || !workflow) {
     return (
@@ -117,7 +141,7 @@ export default function ClientAgentPage() {
 
   return (
     <RenderWorkflow
-      key={workflow.id}
+      key={loaded?.key ?? workflow.id}
       initialWorkflowName={workflow.name}
       workflowId={workflow.id}
       basePath="/client/agents"

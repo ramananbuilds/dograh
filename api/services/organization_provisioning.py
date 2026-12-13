@@ -462,6 +462,59 @@ async def list_pending_provisioning() -> list[dict[str, Any]]:
     return rows
 
 
+async def _resolve_org_owner_emails_in_session(
+    session, organization_ids: set[int] | None = None
+) -> dict[int, str]:
+    member_stmt = (
+        select(
+            OrganizationMemberModel.organization_id,
+            OrganizationMemberModel.role,
+            UserModel.email,
+        )
+        .join(UserModel, UserModel.id == OrganizationMemberModel.user_id)
+        .order_by(OrganizationMemberModel.id)
+    )
+    selected_stmt = (
+        select(UserModel.selected_organization_id, UserModel.email)
+        .where(
+            UserModel.selected_organization_id.is_not(None),
+            UserModel.email.is_not(None),
+        )
+        .order_by(UserModel.id)
+    )
+    if organization_ids is not None:
+        if not organization_ids:
+            return {}
+        member_stmt = member_stmt.where(
+            OrganizationMemberModel.organization_id.in_(organization_ids)
+        )
+        selected_stmt = selected_stmt.where(
+            UserModel.selected_organization_id.in_(organization_ids)
+        )
+
+    member_rows = (await session.execute(member_stmt)).all()
+    selected_users = (await session.execute(selected_stmt)).all()
+
+    email_by_org: dict[int, str] = {}
+    for org_id, role, email in member_rows:
+        if not email:
+            continue
+        if org_id not in email_by_org or role == "owner":
+            email_by_org[org_id] = email
+    for org_id, email in selected_users:
+        if org_id is not None and org_id not in email_by_org and email:
+            email_by_org[org_id] = email
+    return email_by_org
+
+
+async def resolve_org_owner_emails(
+    organization_ids: set[int] | None = None,
+) -> dict[int, str]:
+    """Return a best-effort org_id -> owner/member email map."""
+    async with db_client.async_session() as session:
+        return await _resolve_org_owner_emails_in_session(session, organization_ids)
+
+
 async def list_provisioning_overview() -> dict[str, Any]:
     """All organizations (pending, failed, and provisioned) plus active platform providers."""
     available = await available_platform_providers()
@@ -493,37 +546,7 @@ async def list_provisioning_overview() -> dict[str, Any]:
             .scalars()
             .all()
         )
-        member_rows = (
-            await session.execute(
-                select(
-                    OrganizationMemberModel.organization_id,
-                    OrganizationMemberModel.role,
-                    UserModel.email,
-                )
-                .join(UserModel, UserModel.id == OrganizationMemberModel.user_id)
-                .order_by(OrganizationMemberModel.id)
-            )
-        ).all()
-        selected_users = (
-            await session.execute(
-                select(UserModel.selected_organization_id, UserModel.email)
-                .where(
-                    UserModel.selected_organization_id.is_not(None),
-                    UserModel.email.is_not(None),
-                )
-                .order_by(UserModel.id)
-            )
-        ).all()
-
-    email_by_org: dict[int, str] = {}
-    for org_id, role, email in member_rows:
-        if not email:
-            continue
-        if org_id not in email_by_org or role == "owner":
-            email_by_org[org_id] = email
-    for org_id, email in selected_users:
-        if org_id is not None and org_id not in email_by_org and email:
-            email_by_org[org_id] = email
+        email_by_org = await _resolve_org_owner_emails_in_session(session)
 
     state_by_org = {state.organization_id: state for state in states}
     connections_by_org: dict[int, list[dict[str, Any]]] = {}

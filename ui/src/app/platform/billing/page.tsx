@@ -31,6 +31,7 @@ import { formatBillingMoney } from '@/lib/billingDisplay';
 interface TopUpRow {
   id: number;
   organization_id: number;
+  owner_email?: string | null;
   amount_usd: number;
   method: string;
   status: string;
@@ -231,7 +232,16 @@ export default function PlatformBillingPage() {
             <TableBody>
               {pending.map((row) => (
                 <TableRow key={row.id}>
-                  <TableCell className="font-medium">{row.organization_id}</TableCell>
+                  <TableCell>
+                    <div className="font-medium">
+                      {row.owner_email ?? `Org #${row.organization_id}`}
+                    </div>
+                    {row.owner_email && (
+                      <div className="text-xs text-muted-foreground">
+                        Org #{row.organization_id}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell>{money(row.amount_usd)}</TableCell>
                   <TableCell className="text-muted-foreground">
                     {row.method.toUpperCase()}

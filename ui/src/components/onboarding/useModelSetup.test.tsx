@@ -6,11 +6,12 @@ import { useModelSetup } from './useModelSetup';
 const mocks = vi.hoisted(() => ({
     status: 'missing', deploymentMode: 'oss', dismissed: new Set<string>(),
     organizationId: '1',
+    isClientOrg: false,
     refresh: vi.fn(), markAction: vi.fn(), push: vi.fn(), capture: vi.fn(), proceed: vi.fn(), cancelled: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('posthog-js', () => ({ default: { capture: mocks.capture } }));
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: '1', organizationId: mocks.organizationId }, loading: false }) }));
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: '1', organizationId: mocks.organizationId, is_client_org: mocks.isClientOrg }, loading: false }) }));
 vi.mock('@/context/AppConfigContext', () => ({ useAppConfig: () => ({ config: { deploymentMode: mocks.deploymentMode } }) }));
 vi.mock('@/context/DograhAccountContext', () => ({ useDograhAccount: () => ({ status: mocks.status, refresh: mocks.refresh }) }));
 vi.mock('@/context/OnboardingContext', () => ({ useOnboarding: () => ({ loading: false, hasCompletedAction: (key: string) => mocks.dismissed.has(key), markActionCompleted: mocks.markAction }) }));
@@ -35,6 +36,7 @@ beforeEach(() => {
     mocks.deploymentMode = 'oss';
     mocks.dismissed = new Set();
     mocks.organizationId = '1';
+    mocks.isClientOrg = false;
     mocks.markAction.mockImplementation((key: string) => { mocks.dismissed.add(key); });
 });
 
@@ -158,6 +160,14 @@ it.each(['connected', 'unknown'])('does not show setup when the status is %s', a
 it('leaves hosted calls unchanged', async () => {
     mocks.deploymentMode = 'saas';
     render(<Action />);
+    fireEvent.click(screen.getByText('Try action'));
+    await waitFor(() => expect(mocks.proceed).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('never prompts client workspaces for operator model setup', async () => {
+    mocks.isClientOrg = true;
+    render(<Action source="builder" />);
     fireEvent.click(screen.getByText('Try action'));
     await waitFor(() => expect(mocks.proceed).toHaveBeenCalledOnce());
     expect(screen.queryByRole('dialog')).toBeNull();

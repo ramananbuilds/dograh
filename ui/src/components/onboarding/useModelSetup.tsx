@@ -17,8 +17,9 @@ export function useModelSetup(source: 'builder' | 'call', enabled = true) {
     const organization = user && ('selectedTeam' in user ? user.selectedTeam?.id : 'organizationId' in user ? user.organizationId : '');
     const scope = user ? `${user.id}:${organization}` : null;
     const { config } = useAppConfig();
+    const isClientWorkspace = Boolean((user as { is_client_org?: boolean } | null)?.is_client_org);
     const selfHosted = config?.deploymentMode === 'oss';
-    const customBuilder = source === 'builder' && Boolean(config?.builderCustomEndpoint);
+    const customBuilder = isClientWorkspace || (source === 'builder' && Boolean(config?.builderCustomEndpoint));
     const dograh = useDograhAccount(enabled && !customBuilder && (selfHosted || source === 'builder'));
     const { loading: onboardingLoading, loadFailed: onboardingUnavailable, hasCompletedAction, markActionCompleted } = useOnboarding();
     const [open, setOpen] = useState(false);

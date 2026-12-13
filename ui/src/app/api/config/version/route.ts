@@ -36,6 +36,9 @@ export async function GET() {
   let turnEnabled = false;
   let forceTurnRelay = false;
   let billingCurrency = "INR";
+  let billingUpiId: string | null = null;
+  let billingUpiName: string | null = null;
+  let billingBankDetails: string | null = null;
   let builderCustomEndpoint = false;
   let tunnelUrl: string | null = null;
   let backendApiEndpoint: string | null = null;
@@ -61,9 +64,20 @@ export async function GET() {
       if (typeof reportedCurrency === "string" && reportedCurrency.trim().length > 0) {
         billingCurrency = reportedCurrency.trim().toUpperCase();
       }
-      builderCustomEndpoint = Boolean(
-        (data as { builder_custom_endpoint?: unknown }).builder_custom_endpoint,
-      );
+      const rawHealth = data as Record<string, unknown>;
+      billingUpiId =
+        typeof rawHealth.billing_upi_id === "string" && rawHealth.billing_upi_id.trim()
+          ? rawHealth.billing_upi_id.trim()
+          : null;
+      billingUpiName =
+        typeof rawHealth.billing_upi_name === "string" && rawHealth.billing_upi_name.trim()
+          ? rawHealth.billing_upi_name.trim()
+          : null;
+      billingBankDetails =
+        typeof rawHealth.billing_bank_details === "string" && rawHealth.billing_bank_details.trim()
+          ? rawHealth.billing_bank_details.trim()
+          : null;
+      builderCustomEndpoint = Boolean(rawHealth.builder_custom_endpoint);
       tunnelUrl = data.tunnel_url ?? null;
       backendApiEndpoint =
         typeof data.backend_api_endpoint === "string" &&
@@ -86,6 +100,9 @@ export async function GET() {
     turnEnabled,
     forceTurnRelay,
     billingCurrency,
+    billingUpiId,
+    billingUpiName,
+    billingBankDetails,
     builderCustomEndpoint,
     tunnelUrl,
     backendApiEndpoint,

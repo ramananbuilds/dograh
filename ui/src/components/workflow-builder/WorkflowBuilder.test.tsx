@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import { WorkflowBuilder } from './WorkflowBuilder';
 
-const mocks = vi.hoisted(() => ({ signedIn: true, get: vi.fn(), open: vi.fn(), events: vi.fn(), cancel: vi.fn(), send: vi.fn(), save: vi.fn(), push: vi.fn(), token: vi.fn(async () => 'token'), dograhStatus: 'connected', deploymentMode: 'oss', builderCustomEndpoint: false, refreshDograh: vi.fn() }));
+const mocks = vi.hoisted(() => ({ signedIn: true, isClientOrg: false, get: vi.fn(), open: vi.fn(), events: vi.fn(), cancel: vi.fn(), send: vi.fn(), save: vi.fn(), push: vi.fn(), token: vi.fn(async () => 'token'), dograhStatus: 'connected', deploymentMode: 'oss', builderCustomEndpoint: false, refreshDograh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('@/context/DograhAccountContext', () => ({ useDograhAccount: () => ({ status: mocks.dograhStatus, refresh: mocks.refreshDograh }) }));
 vi.mock('@/context/AppConfigContext', () => ({ useAppConfig: () => ({ config: { deploymentMode: mocks.deploymentMode, builderCustomEndpoint: mocks.builderCustomEndpoint } }) }));
@@ -11,7 +11,7 @@ vi.mock('@/context/OnboardingContext', () => ({ useOnboarding: () => ({ loading:
 vi.mock('@/components/model-connections/DograhAccountConnect', () => ({
     DograhAccountConnectFlow: ({ onConnected }: { onConnected: () => Promise<void> }) => <button onClick={() => void onConnected()}>Approve on Dograh</button>,
 }));
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: mocks.signedIn ? { id: '1', organizationId: '7' } : null, loading: false, getAccessToken: mocks.token }) }));
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: mocks.signedIn ? { id: '1', organizationId: '7', is_client_org: mocks.isClientOrg } : null, loading: false, getAccessToken: mocks.token }) }));
 vi.mock('@/client/sdk.gen', () => ({
     getBuilderSessionApiV1WorkflowBuilderSessionIdGet: mocks.get,
     openWorkflowBuilderSessionApiV1WorkflowBuilderWorkflowWorkflowIdSessionPost: mocks.open,
@@ -29,6 +29,7 @@ const session = {
 beforeEach(() => {
     vi.clearAllMocks();
     mocks.signedIn = true;
+    mocks.isClientOrg = false;
     mocks.dograhStatus = 'connected';
     mocks.deploymentMode = 'oss';
     mocks.builderCustomEndpoint = false;
@@ -232,6 +233,20 @@ it('bypasses the Dograh gate and setup modal when builderCustomEndpoint is enabl
     expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+it('prefills starter instructions from ?template and ?voiceName and bypasses Dograh gate for client orgs', async () => {
+    mocks.dograhStatus = 'missing';
+    mocks.deploymentMode = 'saas';
+    mocks.isClientOrg = true;
+    window.history.replaceState({}, '', '/client/agents/new?template=receptionist&voice=voice-123&voiceName=Aria');
+    render(<WorkflowBuilder />);
+
+    expect(screen.queryByRole('region', { name: 'Agent builder setup' })).toBeNull();
+    const composer = (await screen.findByRole('textbox')) as HTMLTextAreaElement;
+    expect(composer.value).toContain('Receptionist');
+    expect(composer.value).toContain('Aria');
+    expect(composer.value).toContain('voice-123');
+});
+
 it('resumes progress from the last event without resending the user message', async () => {
     mocks.send.mockImplementation(async () => ({ stream: (async function* () {
         yield { type: 'run', run_id: 'running' };
@@ -385,4 +400,18 @@ it('bypasses the Dograh gate and setup modal when builderCustomEndpoint is enabl
 
     await waitFor(() => expect(mocks.send).toHaveBeenCalledOnce());
     expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('prefills starter instructions from ?template and ?voiceName and bypasses Dograh gate for client orgs', async () => {
+    mocks.dograhStatus = 'missing';
+    mocks.deploymentMode = 'saas';
+    mocks.isClientOrg = true;
+    window.history.replaceState({}, '', '/client/agents/new?template=receptionist&voice=voice-123&voiceName=Aria');
+    render(<WorkflowBuilder />);
+
+    expect(screen.queryByRole('region', { name: 'Agent builder setup' })).toBeNull();
+    const composer = (await screen.findByRole('textbox')) as HTMLTextAreaElement;
+    expect(composer.value).toContain('Receptionist');
+    expect(composer.value).toContain('Aria');
+    expect(composer.value).toContain('voice-123');
 });

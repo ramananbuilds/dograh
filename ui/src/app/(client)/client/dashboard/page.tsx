@@ -38,6 +38,8 @@ interface Summary {
   success_rate: number | null;
   active_calls: number;
   spend_by_voice: SpendByVoice[];
+  provisioning_status?: string;
+  is_client_org?: boolean;
 }
 
 function duration(seconds: number | null | undefined): string {
@@ -118,6 +120,25 @@ export default function ClientDashboardPage() {
         </Button>
       }
     >
+      {summary &&
+        (summary.provisioning_status === 'pending' ||
+          summary.provisioning_status === 'failed') && (
+          <div
+            role="status"
+            className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm"
+          >
+            <p className="font-medium">
+              {summary.provisioning_status === 'failed'
+                ? 'Workspace activation needs attention'
+                : 'Workspace awaiting activation'}
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              {summary.provisioning_status === 'failed'
+                ? 'Provider activation failed on this workspace. Contact your platform administrator before running calls.'
+                : 'Outbound calls require provider activation by the platform administrator. Meanwhile, you can design agents, browse the voice catalog, and add billing credit.'}
+            </p>
+          </div>
+        )}
       {loading && !summary ? (
         <div className="flex items-center gap-2 py-10 text-sm text-muted-foreground">
           <Loader2 className="animate-spin" />

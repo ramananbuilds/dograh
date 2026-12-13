@@ -24,11 +24,13 @@ from api.services.auth.depends import (
     require_billing_staff,
     require_client_org_admin,
 )
+from api.services.auth.effective_roles import is_client_workspace
 from api.services.billing import invoices as invoice_service
 from api.services.billing import topups as topup_service
 from api.services.billing import wallet as wallet_service
 from api.services.billing.erpnext import push_invoice
 from api.services.billing.money import from_micros, to_micros
+from api.services.organization_provisioning import resolve_org_owner_emails
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 BillingStaff = Depends(require_billing_staff)
@@ -56,8 +58,10 @@ class InvoiceCreate(BaseModel):
     period_end: datetime
 
 
-def _topup_dict(row: TopUpRequestModel) -> dict[str, Any]:
-    return {
+def _topup_dict(
+    row: TopUpRequestModel, *, owner_email: str | None = None
+) -> dict[str, Any]:
+    data = {
         "id": row.id,
         "organization_id": row.organization_id,
         "amount_usd": from_micros(row.amount_micros),
@@ -68,6 +72,9 @@ def _topup_dict(row: TopUpRequestModel) -> dict[str, Any]:
         "decided_at": row.decided_at.isoformat() if row.decided_at else None,
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
+    if owner_email is not None:
+        data["owner_email"] = owner_email
+    return data
 
 
 def _ledger_dict(row) -> dict[str, Any]:
@@ -98,6 +105,7 @@ async def get_wallet(
     organization_id = user.selected_organization_id
     wallet = await wallet_service.get_wallet(organization_id)
     totals = await wallet_service.ledger_totals(organization_id)
+    provisioning_status = await db_client.get_provisioning_status(organization_id)
     return {
         "balance_usd": from_micros(wallet.balance_micros if wallet else 0),
         "spent_usd": from_micros(totals["spent_micros"]),
@@ -105,6 +113,8 @@ async def get_wallet(
         "updated_at": wallet.updated_at.isoformat()
         if wallet and wallet.updated_at
         else None,
+        "provisioning_status": provisioning_status,
+        "is_client_org": await is_client_workspace(organization_id),
     }
 
 
@@ -188,7 +198,11 @@ async def admin_list_top_ups(
     status: str | None = None, _user: UserModel = BillingStaff
 ) -> list[dict[str, Any]]:
     rows = await topup_service.list_all_top_up_requests(status=status)
-    return [_topup_dict(row) for row in rows]
+    email_by_org = await resolve_org_owner_emails({row.organization_id for row in rows})
+    return [
+        _topup_dict(row, owner_email=email_by_org.get(row.organization_id))
+        for row in rows
+    ]
 
 
 @router.post("/admin/top-ups/{request_id}/pay")
