@@ -26,9 +26,8 @@ name: Deploy to Coolify
 # the old commit — and you'll think the deploy did nothing.
 
 on:
-  push:
-    branches:
-      - deploy # ← must match the branch Coolify is configured to track
+  # Coolify webhook trigger disabled for push-to-deploy because the VM
+  # pulls prebuilt GHCR images via dograh-autodeploy.timer instead.
   workflow_dispatch:
     inputs:
       reason:

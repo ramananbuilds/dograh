@@ -6,11 +6,13 @@ import { useEffect, useState } from "react";
 
 import { client } from "@/client/client.gen";
 import { PageLayout } from "@/components/layout/PageLayout";
+import { PLATFORM_NAV_ITEMS } from "@/components/platform/OperatorAdminLinks";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAppConfig } from "@/context/AppConfigContext";
 import { useAuth } from '@/lib/auth';
 import { impersonateAsSuperadmin } from "@/lib/utils";
 
@@ -31,7 +33,11 @@ export default function SuperadminPage() {
     >([]);
     const [error, setError] = useState<{ target: ImpersonationTarget; message: string } | null>(null);
     const [loadingTarget, setLoadingTarget] = useState<ImpersonationTarget | null>(null);
+    const { config } = useAppConfig();
     const { user, getAccessToken } = useAuth();
+    const isLocalAuth = config?.authProvider === "local";
+    const pendingCount = knownAccounts.filter((a) => a.status === "pending").length;
+    const quickLinks = PLATFORM_NAV_ITEMS.filter((item) => item.url !== "/superadmin");
 
     useEffect(() => {
         if (!user) return;
@@ -135,73 +141,112 @@ export default function SuperadminPage() {
     };
 
     return (
-        <PageLayout title="Superadmin Dashboard" description="Manage users and view system-wide data">
-            <div className="space-y-2">
-                <Label htmlFor="deployment">Deployment</Label>
-                <Select value={deployment} onValueChange={setDeployment} disabled={loadingTarget !== null}>
-                    <SelectTrigger id="deployment" className="w-full md:w-80" aria-describedby="deployment-description">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {DEPLOYMENTS.map(({ value, label }) => (
-                            <SelectItem key={value} value={value}>{label}</SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-                <p id="deployment-description" className="text-sm text-muted-foreground">
-                    Choose where to open the user&apos;s session. Applies to both impersonation methods below.
-                </p>
-            </div>
+        <PageLayout
+            title={isLocalAuth ? "Platform Admin" : "Superadmin Dashboard"}
+            description={
+                isLocalAuth
+                    ? "Quick access to provisioning, billing, voice catalog, and client impersonation."
+                    : "Manage users and view system-wide data"
+            }
+        >
+            {!isLocalAuth && (
+                <div className="space-y-2">
+                    <Label htmlFor="deployment">Deployment</Label>
+                    <Select value={deployment} onValueChange={setDeployment} disabled={loadingTarget !== null}>
+                        <SelectTrigger id="deployment" className="w-full md:w-80" aria-describedby="deployment-description">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {DEPLOYMENTS.map(({ value, label }) => (
+                                <SelectItem key={value} value={value}>{label}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <p id="deployment-description" className="text-sm text-muted-foreground">
+                        Choose where to open the user&apos;s session. Applies to both impersonation methods below.
+                    </p>
+                </div>
+            )}
             <div className="grid gap-6 md:grid-cols-2">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Provider User ID</CardTitle>
-                        <CardDescription>
-                            Impersonate with the Stack provider user ID
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <form onSubmit={handleProviderImpersonate} className="space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="providerUserId">Provider User ID</Label>
-                                <Input
-                                    id="providerUserId"
-                                    value={providerUserId}
-                                    onChange={(e) => setProviderUserId(e.target.value)}
-                                    placeholder="Provider user ID"
-                                    required
-                                />
-                            </div>
-
-                            {error?.target === "provider" && (
-                                <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">
-                                    {error.message}
+                {!isLocalAuth ? (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Provider User ID</CardTitle>
+                            <CardDescription>
+                                Impersonate with the Stack provider user ID
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <form onSubmit={handleProviderImpersonate} className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="providerUserId">Provider User ID</Label>
+                                    <Input
+                                        id="providerUserId"
+                                        value={providerUserId}
+                                        onChange={(e) => setProviderUserId(e.target.value)}
+                                        placeholder="Provider user ID"
+                                        required
+                                    />
                                 </div>
-                            )}
 
-                            <Button
-                                type="submit"
-                                disabled={loadingTarget !== null}
-                                className="w-full"
-                            >
-                                {loadingTarget === "provider" ? (
-                                    <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        Processing...
-                                    </>
-                                ) : (
-                                    'Impersonate by Provider ID'
+                                {error?.target === "provider" && (
+                                    <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">
+                                        {error.message}
+                                    </div>
                                 )}
-                            </Button>
-                        </form>
-                    </CardContent>
-                </Card>
+
+                                <Button
+                                    type="submit"
+                                    disabled={loadingTarget !== null}
+                                    className="w-full"
+                                >
+                                    {loadingTarget === "provider" ? (
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            Processing...
+                                        </>
+                                    ) : (
+                                        'Impersonate by Provider ID'
+                                    )}
+                                </Button>
+                            </form>
+                        </CardContent>
+                    </Card>
+                ) : (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Operations</CardTitle>
+                            <CardDescription>
+                                {knownAccounts.length > 0
+                                    ? `${knownAccounts.length} workspace(s) tracked${pendingCount > 0 ? ` · ${pendingCount} awaiting provisioning` : ''}.`
+                                    : "Jump straight to workspace management and billing."}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="grid gap-2 sm:grid-cols-2">
+                            {quickLinks.map((item) => (
+                                <Button
+                                    key={item.url}
+                                    variant="outline"
+                                    className="justify-start"
+                                    asChild
+                                >
+                                    <Link href={item.url}>
+                                        <item.icon className="mr-2 h-4 w-4" />
+                                        {item.title}
+                                    </Link>
+                                </Button>
+                            ))}
+                        </CardContent>
+                    </Card>
+                )}
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Email</CardTitle>
+                        <CardTitle>{isLocalAuth ? "Support Impersonation" : "Email"}</CardTitle>
                         <CardDescription>
-                            Impersonate with a primary email address
+                            {isLocalAuth
+                                ? "Open a client workspace in a new tab to troubleshoot issues"
+                                : "Impersonate with a primary email address"}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -270,23 +315,25 @@ export default function SuperadminPage() {
                     </CardContent>
                 </Card>
 
-                <Card className="md:col-span-2">
-                    <CardHeader>
-                        <CardTitle>Workflow Runs</CardTitle>
-                        <CardDescription>
-                            View and manage all workflow runs across organizations
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <Link href="/superadmin/runs">
-                            <Button className="w-full md:w-auto">
-                                <List className="mr-2 h-4 w-4" />
-                                View All Runs
-                                <ArrowRight className="ml-2 h-4 w-4" />
-                            </Button>
-                        </Link>
-                    </CardContent>
-                </Card>
+                {!isLocalAuth && (
+                    <Card className="md:col-span-2">
+                        <CardHeader>
+                            <CardTitle>Workflow Runs</CardTitle>
+                            <CardDescription>
+                                View and manage all workflow runs across organizations
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Link href="/superadmin/runs">
+                                <Button className="w-full md:w-auto">
+                                    <List className="mr-2 h-4 w-4" />
+                                    View All Runs
+                                    <ArrowRight className="ml-2 h-4 w-4" />
+                                </Button>
+                            </Link>
+                        </CardContent>
+                    </Card>
+                )}
             </div>
         </PageLayout>
     );

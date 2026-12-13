@@ -6,6 +6,13 @@ import SuperadminPage from "./page";
 const mocks = vi.hoisted(() => ({
     getAccessToken: vi.fn(),
     impersonate: vi.fn(),
+    authProvider: null as string | null,
+}));
+
+vi.mock("@/context/AppConfigContext", () => ({
+    useAppConfig: () => ({
+        config: mocks.authProvider ? { authProvider: mocks.authProvider } : null,
+    }),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -21,6 +28,7 @@ describe("superadmin deployment selection", () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        mocks.authProvider = null;
         vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.dograh.com");
         mocks.getAccessToken.mockResolvedValue("admin-access-token");
         mocks.impersonate.mockResolvedValue({ data: { refresh_token: "user-refresh-token" } });
@@ -76,4 +84,16 @@ describe("superadmin deployment selection", () => {
             expect(new URL(tab.location.href).origin).toBe(appUrl || window.location.origin);
         },
     );
+
+    it("hides Stack deployment and Provider User ID fields and shows operations shortcuts in local auth mode", () => {
+        mocks.authProvider = "local";
+        render(<SuperadminPage />);
+
+        expect(screen.queryByRole("combobox", { name: "Deployment" })).toBeNull();
+        expect(screen.queryByLabelText("Provider User ID")).toBeNull();
+        expect(screen.getByLabelText("Email Address")).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Provisioning" }).getAttribute("href")).toBe("/platform/provisioning");
+        expect(screen.getByRole("link", { name: "Voice catalog" }).getAttribute("href")).toBe("/platform/voice-catalog");
+        expect(screen.getByRole("link", { name: "Platform billing" }).getAttribute("href")).toBe("/platform/billing");
+    });
 });
