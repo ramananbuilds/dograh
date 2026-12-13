@@ -2,7 +2,7 @@
 
 import { Archive, ChevronRight, ExternalLink, Pencil, Plus, RotateCcw } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { archiveProviderConnection, restoreProviderConnection } from "@/client/sdk.gen";
@@ -19,7 +19,13 @@ import { detailFromError } from "@/lib/apiError";
 import { connectionProviders } from "./configuration";
 import { useModelConnections } from "./useModelConnections";
 
-export default function ProviderConnectionsManager({ docsUrl }: { docsUrl?: string }) {
+export default function ProviderConnectionsManager({
+    docsUrl,
+    children,
+}: {
+    docsUrl?: string;
+    children?: ReactNode;
+}) {
     const { catalog, connections, loading, error, reload } = useModelConnections({ includeArchived: true });
     const { refreshConfig } = useOrgConfig();
     const [archive, setArchive] = useState<{ uuid: string; name: string } | null>(null);
@@ -117,5 +123,6 @@ export default function ProviderConnectionsManager({ docsUrl }: { docsUrl?: stri
                 </Dialog>
             </>}
         </PageSection>
+        {children}
     </PageLayout>;
 }

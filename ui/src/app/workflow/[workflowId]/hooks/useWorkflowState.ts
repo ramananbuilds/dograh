@@ -30,6 +30,7 @@ import {
 import { useNodeSpecs } from "@/components/flow/renderer";
 import { FlowEdge, FlowNode, FlowNodeData, NodeType } from "@/components/flow/types";
 import { PostHogEvent } from "@/constants/posthog-events";
+import { useEditorBasePath } from "@/context/useEditorBasePath";
 import { detailFromError } from "@/lib/apiError";
 import logger from '@/lib/logger';
 import { getNextNodeId, getRandomId } from "@/lib/utils";
@@ -144,6 +145,7 @@ export const useWorkflowState = ({
         onVersionSaved({ versionNumber: data.version_number ?? undefined, versionStatus: data.version_status ?? undefined });
     }, [onVersionSaved]);
     const router = useRouter();
+    const basePath = useEditorBasePath();
     const rfInstance = useRef<ReactFlowInstance<FlowNode, FlowEdge> | null>(null);
     const [workflowConfigurationDefaults, setWorkflowConfigurationDefaults] =
         useState<WorkflowConfigurationDefaults | null>(null);
@@ -588,7 +590,7 @@ export const useWorkflowState = ({
                 name: workflowRunName
             },
         });
-        router.push(`/workflow/${workflowId}/run/${response.data?.id}`);
+        router.push(`${basePath}/${workflowId}/run/${response.data?.id}`);
     };
 
     // Save template context variables

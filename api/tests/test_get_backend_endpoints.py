@@ -418,3 +418,26 @@ class TestInvalidUrls:
         with patch("api.utils.common.BACKEND_API_ENDPOINT", invalid_url):
             with pytest.raises(ValueError, match="Invalid BACKEND_API_ENDPOINT"):
                 await get_backend_endpoints()
+
+
+class TestTunnelURLProviderNegativeCache:
+    @pytest.mark.asyncio
+    async def test_unreachable_cloudflared_is_negatively_cached(self):
+        import aiohttp
+
+        from api.utils.tunnel import TunnelURLProvider
+
+        TunnelURLProvider.reset_cache()
+        calls = 0
+
+        def fake_session(*_args, **_kwargs):
+            nonlocal calls
+            calls += 1
+            raise aiohttp.ClientError("unreachable")
+
+        with patch("api.utils.tunnel.aiohttp.ClientSession", side_effect=fake_session):
+            assert await TunnelURLProvider._get_cloudflared_urls() is None
+            assert await TunnelURLProvider._get_cloudflared_urls() is None
+
+        assert calls == 1
+        TunnelURLProvider.reset_cache()

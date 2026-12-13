@@ -19,7 +19,7 @@ from api.schemas.workflow_builder import (
     BuilderSession,
     BuilderTurnRequest,
 )
-from api.services.auth.depends import get_user
+from api.services.auth.depends import get_user, require_org_writer
 from api.services.posthog_tenant import capture_tenant_event
 from api.services.workflow.builder import (
     conversation_session,
@@ -36,6 +36,7 @@ from api.services.workflow.builder_runtime.execution import (
 )
 
 BuilderUser = Annotated[UserModel, Depends(get_user)]
+BuilderWriter = Annotated[UserModel, Depends(require_org_writer)]
 
 router = APIRouter(prefix="/workflow/builder", tags=["Workflow Builder"])
 
@@ -55,7 +56,7 @@ async def _track(user, event: str, **properties) -> None:
 @router.post("/workflow/{workflow_id}/session", response_model=BuilderSession)
 async def open_workflow_builder_session(
     workflow_id: int,
-    user: BuilderUser,
+    user: BuilderWriter,
     new: bool = Query(False, description="Start a new conversation now"),
 ):
     """Open the builder on an agent.
@@ -159,7 +160,7 @@ async def restore_builder_start(session_id: UUID, user: BuilderUser):
     responses={200: {"content": {"text/event-stream": {"schema": {"type": "string"}}}}},
 )
 async def send_builder_turn(
-    session_id: UUID, request: BuilderTurnRequest, user: BuilderUser
+    session_id: UUID, request: BuilderTurnRequest, user: BuilderWriter
 ):
     if not user.selected_organization_id:
         raise HTTPException(403, "Select an organization first")
@@ -198,13 +199,13 @@ async def get_builder_run_events(
 
 
 @router.post("/{session_id}/runs/{run_id}/cancel", response_model=BuilderCancelResponse)
-async def cancel_builder_run(session_id: UUID, run_id: UUID, user: BuilderUser):
+async def cancel_builder_run(session_id: UUID, run_id: UUID, user: BuilderWriter):
     return await cancel_run(user, session_id, run_id)
 
 
 @router.post("/{session_id}/save", response_model=BuilderSaveResponse)
 async def save_builder_session(
-    session_id: UUID, request: BuilderSaveRequest, user: BuilderUser
+    session_id: UUID, request: BuilderSaveRequest, user: BuilderWriter
 ):
     return BuilderSaveResponse(
         workflow_id=await save_builder_draft(

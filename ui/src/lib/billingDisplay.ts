@@ -1,3 +1,31 @@
+export type BillingCurrency = "INR" | "USD" | string;
+
+export const DEFAULT_BILLING_CURRENCY: BillingCurrency = "INR";
+
+export function normalizeBillingCurrency(currency?: string | null): string {
+    const trimmed = currency?.trim().toUpperCase();
+    return trimmed && trimmed.length > 0 ? trimmed : DEFAULT_BILLING_CURRENCY;
+}
+
+export function getBillingLocale(currency?: string | null): string {
+    return normalizeBillingCurrency(currency) === "INR" ? "en-IN" : "en-US";
+}
+
+export function formatBillingMoney(
+    value: number | null | undefined,
+    currency?: string | null,
+    minimumFractionDigits = 2,
+    maximumFractionDigits = minimumFractionDigits,
+): string {
+    const code = normalizeBillingCurrency(currency);
+    return (value ?? 0).toLocaleString(getBillingLocale(code), {
+        style: "currency",
+        currency: code,
+        minimumFractionDigits,
+        maximumFractionDigits,
+    });
+}
+
 export function formatRoundingPolicy(roundingPolicy: string): string {
     const normalizedPolicy = roundingPolicy.trim().toLowerCase();
     if (!normalizedPolicy) {

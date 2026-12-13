@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { RealtimeFeedback } from "@/components/workflow/conversation";
+import { useEditorBasePath } from '@/context/useEditorBasePath';
 
 import { ApiKeyErrorDialog, ConnectionStatus, WorkflowConfigErrorDialog } from "../../run/[runId]/components";
 import { useWebSocketRTC } from "../../run/[runId]/hooks";
@@ -29,6 +30,11 @@ export function EmbeddedVoiceTester({
     onNodeTransition,
 }: EmbeddedVoiceTesterProps) {
     const router = useRouter();
+    const basePath = useEditorBasePath();
+    // The tester's error dialogs offer to fix billing/keys/model config. Those
+    // are operator pages; a client gets their own equivalents instead of being
+    // dropped into the operator shell.
+    const isClientPortal = basePath !== '/workflow';
     const {
         audioRef,
         connectionActive,
@@ -212,16 +218,19 @@ export function EmbeddedVoiceTester({
                 onOpenChange={setApiKeyModalOpen}
                 error={apiKeyError}
                 errorCode={apiKeyErrorCode}
-                onNavigateToBilling={() => router.push("/billing")}
-                onNavigateToDevelopers={() => router.push("/api-keys")}
-                onNavigateToModelConfig={() => router.push("/model-configurations")}
+                onNavigateToBilling={() =>
+                    router.push(isClientPortal ? '/client/usage' : '/billing')}
+                onNavigateToDevelopers={() =>
+                    router.push(isClientPortal ? '/client/account' : '/api-keys')}
+                onNavigateToModelConfig={() =>
+                    router.push(isClientPortal ? '/client/account' : '/model-configurations')}
             />
 
             <WorkflowConfigErrorDialog
                 open={workflowConfigModalOpen}
                 onOpenChange={setWorkflowConfigModalOpen}
                 error={workflowConfigError}
-                onNavigateToWorkflow={() => router.push(`/workflow/${workflowId}`)}
+                onNavigateToWorkflow={() => router.push(`${basePath}/${workflowId}`)}
             />
         </>
     );

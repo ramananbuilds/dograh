@@ -21,6 +21,7 @@ from api.errors.failure import (
     classify_exception,
     log_failure,
 )
+from api.services.billing.wallet import has_wallet_balance
 from api.services.configuration.ai_model_configuration import (
     get_effective_ai_model_configuration_for_workflow,
 )
@@ -34,6 +35,7 @@ from api.services.managed_model_services import (
     uses_managed_model_services_v2,
 )
 from api.services.mps_service_key_client import mps_service_key_client
+from api.services.organization_provisioning import is_organization_provisioned
 
 MINIMUM_DOGRAH_CREDITS_FOR_CALL = 0.10
 
@@ -646,6 +648,44 @@ async def authorize_workflow_run_start(
             has_quota=False,
             error_code="workflow_not_found",
             error_message="Workflow not found",
+        )
+
+    # A self-serve organization is inert until the platform provisions it: it
+    # has no provider connectivity of its own, so letting a run start would
+    # either fail deep in the pipeline or bill the platform's provider account
+    # for a client who has not been set up yet. Checked here, in the one gate
+    # every billable entry point already calls, rather than in each entry point.
+    if not await is_organization_provisioned(organization_id):
+        logger.info(
+            "Workflow start authorization denied: organization {} is not provisioned",
+            organization_id,
+        )
+        return QuotaCheckResult(
+            has_quota=False,
+            error_code="organization_not_provisioned",
+            error_message=(
+                "This workspace has not been provisioned yet. "
+                "Contact the platform operator to enable it."
+            ),
+        )
+
+    # Local wallet check (Phase 4). Zero balance blocks *new* calls; a call
+    # already in progress is unaffected, because this gate only runs at run
+    # start. The wallet read is deliberately fail-open on error: a database
+    # hiccup must not be reported to a paying client as "no money", and the
+    # debit at completion is the authoritative check — it cannot go negative.
+    if not await has_wallet_balance(organization_id):
+        logger.info(
+            "Workflow start authorization denied: organization {} has a zero balance",
+            organization_id,
+        )
+        return QuotaCheckResult(
+            has_quota=False,
+            error_code="insufficient_balance",
+            error_message=(
+                "Your balance is zero. Add credit from the billing page to "
+                "start new calls."
+            ),
         )
 
     try:

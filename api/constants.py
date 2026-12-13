@@ -95,6 +95,19 @@ DOGRAH_DEVOPS_SECRET = os.getenv("DOGRAH_DEVOPS_SECRET") or None
 ENABLE_PROMETHEUS_METRICS = (
     os.getenv("ENABLE_PROMETHEUS_METRICS", "false").lower() == "true"
 )
+BILLING_CURRENCY = (os.getenv("BILLING_CURRENCY", "INR") or "INR").strip().upper()
+BILLING_UPI_ID = (os.getenv("BILLING_UPI_ID", "") or "").strip() or None
+BILLING_UPI_NAME = (os.getenv("BILLING_UPI_NAME", "") or "").strip() or None
+BILLING_BANK_DETAILS = (os.getenv("BILLING_BANK_DETAILS", "") or "").strip() or None
+BILLING_UPI_ID = (os.getenv("BILLING_UPI_ID", "") or "").strip() or None
+BILLING_UPI_NAME = (os.getenv("BILLING_UPI_NAME", "") or "").strip() or None
+BILLING_BANK_DETAILS = (os.getenv("BILLING_BANK_DETAILS", "") or "").strip() or None
+
+# Optional OpenAI-compatible override for the workflow builder LLM.
+# When BUILDER_BASE_URL is empty, the builder uses Dograh MPS.
+BUILDER_BASE_URL = (os.getenv("BUILDER_BASE_URL", "") or "").strip()
+BUILDER_API_KEY = (os.getenv("BUILDER_API_KEY", "") or "").strip()
+BUILDER_MODEL = (os.getenv("BUILDER_MODEL", "") or "").strip()
 
 # Storage Configuration
 ENABLE_AWS_S3 = os.getenv("ENABLE_AWS_S3", "false").lower() == "true"
@@ -289,6 +302,16 @@ OSS_JWT_SECRET = os.getenv("OSS_JWT_SECRET", "change-me-in-production")
 OSS_JWT_EXPIRY_HOURS = int(os.getenv("OSS_JWT_EXPIRY_HOURS", "720"))  # 30 days
 
 TUNER_BASE_URL = os.getenv("TUNER_BASE_URL", "https://api.usetuner.ai")
+
+# Local billing (client portal, Phase 4).
+#
+# The accounting backend is a custom Frappe/ERPNext instance reached over its
+# REST API. All three are unset by default, which selects the null adapter:
+# invoices are recorded locally and simply not filed. A platform that has not
+# set up accounting can still bill.
+ERPNext_API_URL = os.getenv("ERPNext_API_URL", "")
+ERPNext_API_KEY = os.getenv("ERPNext_API_KEY", "")
+ERPNext_API_SECRET = os.getenv("ERPNext_API_SECRET", "")
 
 # Agent builder (services/workflow/builder_runtime).
 # A conversation attached to an agent ends after this much idle time; the next

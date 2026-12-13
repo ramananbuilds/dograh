@@ -192,6 +192,18 @@ services:
       ENABLE_TELEMETRY: "${ENABLE_TELEMETRY:-true}"
       POSTHOG_API_KEY: "phc_ItizB1dP6yv7ZYobbcqrpxTdbomDA8hJFSEmAMdYvIr"
       POSTHOG_HOST: "https://us.i.posthog.com"
+
+      # Local billing / UPI instructions / ERPNext accounting / Builder LLM override
+      BILLING_CURRENCY: "${BILLING_CURRENCY:-INR}"
+      BILLING_UPI_ID: "${BILLING_UPI_ID:-}"
+      BILLING_UPI_NAME: "${BILLING_UPI_NAME:-}"
+      BILLING_BANK_DETAILS: "${BILLING_BANK_DETAILS:-}"
+      BUILDER_BASE_URL: "${BUILDER_BASE_URL:-}"
+      BUILDER_API_KEY: "${BUILDER_API_KEY:-}"
+      BUILDER_MODEL: "${BUILDER_MODEL:-}"
+      ERPNext_API_URL: "${ERPNext_API_URL:-}"
+      ERPNext_API_KEY: "${ERPNext_API_KEY:-}"
+      ERPNext_API_SECRET: "${ERPNext_API_SECRET:-}"
     depends_on:
       postgres:
         condition: service_healthy

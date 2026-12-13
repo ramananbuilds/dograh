@@ -10,9 +10,12 @@ from api.db import db_client
 from api.db.models import UserModel
 from api.enums import WebhookCredentialType
 from api.sdk_expose import sdk_expose
-from api.services.auth.depends import get_user
+from api.services.auth.depends import get_user, require_org_admin
 
-router = APIRouter(prefix="/credentials")
+router = APIRouter(
+    prefix="/credentials",
+    dependencies=[Depends(require_org_admin)],
+)
 
 
 # Request/Response schemas

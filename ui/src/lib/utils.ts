@@ -5,6 +5,8 @@ import { getAuthUserApiV1UserAuthUserGet } from "@/client/sdk.gen";
 import { getWorkflowCountApiV1WorkflowCountGet } from "@/client/sdk.gen";
 import { impersonateApiV1SuperuserImpersonatePost } from "@/client/sdk.gen";
 import { detailFromError } from "@/lib/apiError";
+import { isAdminRole, isOrgRole } from "@/lib/auth/roleValues";
+import { isStaffRole, staffLandingUrl } from "@/lib/auth/roleValues";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -38,70 +40,76 @@ export function debounce<T extends (...args: unknown[]) => unknown>(func: T, wai
 }
 
 export async function getRedirectUrl(token: string, permissions: { id: string }[] = []) {
-  console.log('[getRedirectUrl] Called with:', {
-    hasToken: !!token,
-    tokenLength: token?.length,
-    permissionsCount: permissions.length,
-    permissions: permissions.map(p => p.id)
-  });
   try {
-    console.log('[getRedirectUrl] Calling getAuthUserApiV1UserAuthUserGet...');
     const authUser = await getAuthUserApiV1UserAuthUserGet({
       headers: {
         Authorization: `Bearer ${token}`,
       },
     });
-    console.log('[getRedirectUrl] Auth user response:', {
-      hasData: !!authUser.data,
-      isSuperuser: authUser.data?.is_superuser,
-      userId: authUser.data?.id
-    });
-    if (authUser.data?.is_superuser) {
-      console.log('[getRedirectUrl] User is superuser, redirecting to /superadmin');
+
+    const data = authUser.data;
+    if (!data) {
+      // No identity means no basis to route on. Fall through to the workflow
+      // check rather than guessing at a role.
+      return await workflowLandingUrl(token);
+    }
+
+    // 1. Platform staff. `staff_role` is the RBAC-1 axis and is orthogonal to
+    //    both `is_superuser` and the org role: a superuser with no staff row
+    //    reads as `superadmin` (the backend applies the same fallback), and a
+    //    support or billing clerk is staff without being a superuser.
+    const staffRole = isStaffRole(data.staff_role) ? data.staff_role : null;
+    if (staffRole) {
+      return staffLandingUrl(staffRole);
+    }
+
+    // 2. Superusers predate the staff table and have no row: keep sending them
+    //    to the platform surface they already know.
+    if (data.is_superuser) {
       return "/superadmin";
     }
 
-    const hasAdminPermission = permissions.some(p => p.id === 'admin');
-    console.log('[getRedirectUrl] Admin permission check:', { hasAdminPermission });
+    // 3. Client workspaces and client roles. A member or viewer — or ANY
+    //    non-staff user inside a client-portal workspace (even the client's own
+    //    org owner) — belongs in `/client`, never in `/workflow`.
+    const isClientOrg = Boolean((data as { is_client_org?: unknown }).is_client_org);
+    const orgRole = isOrgRole(data.role) ? data.role : null;
+    if (isClientOrg || (orgRole && !isAdminRole(orgRole))) {
+      return "/client";
+    }
 
-  // If the user doesn't have admin permissions, redirect them to
-  // usage page
-  if (!hasAdminPermission) {
-    console.log('[getRedirectUrl] No admin permission, redirecting to /usage');
-    return "/usage";
+    // 4. Organization admin (the owner of their own org, on a deployment where
+    //    they are also the operator): the agent list.
+    const hasAdminPermission =
+      permissions.some(p => p.id === 'admin') || isAdminRole(orgRole);
+    if (!hasAdminPermission) {
+      return "/client";
+    }
+
+    return await workflowLandingUrl(token);
+  } catch (error) {
+    console.error("[getRedirectUrl] Failed to fetch auth user:", error);
+    // Re-throw the error so the caller can handle it
+    throw error;
   }
+}
 
-  // Check if user has any workflows
+/** Where an organization's own admin lands: their agents, or a blank one. */
+async function workflowLandingUrl(token: string): Promise<string> {
   try {
-    console.log('[getRedirectUrl] Checking for existing workflows...');
     const countResponse = await getWorkflowCountApiV1WorkflowCountGet({
       headers: {
         Authorization: `Bearer ${token}`,
       },
     });
 
-    console.log('[getRedirectUrl] Found workflows:', {
-      total: countResponse.data?.total,
-      active: countResponse.data?.active
-    });
-
-    if (countResponse.data && countResponse.data.active > 0) {
-      console.log('[getRedirectUrl] User has workflows, redirecting to /workflow');
-      return "/workflow";
-    } else {
-      console.log('[getRedirectUrl] No workflows found, redirecting to /workflow/create');
-      return "/workflow/create";
-    }
+    return countResponse.data && countResponse.data.active > 0
+      ? "/workflow"
+      : "/workflow/create";
   } catch (error) {
     console.error('[getRedirectUrl] Error checking workflows:', error);
     // If we can't check workflows, default to /workflow/create
-    console.log('[getRedirectUrl] Defaulting to /workflow/create due to error');
     return "/workflow/create";
-  }
-  } catch (error) {
-    console.error("[getRedirectUrl] Failed to fetch auth user:", error);
-    // Re-throw the error so the caller can handle it
-    throw error;
   }
 }
 

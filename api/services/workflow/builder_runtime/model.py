@@ -10,6 +10,7 @@ from langchain_core.messages import AIMessage, convert_to_openai_messages
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
+import api.constants as constants
 from api.constants import (
     BUILDER_PROMPT_CACHE_ENABLED,
     DEPLOYMENT_MODE,
@@ -75,22 +76,89 @@ def builder_requires_dograh_message() -> str:
     )
 
 
-async def builder_service_key(organization_id: int) -> str:
-    """The Dograh key the builder runs on: the one Dograh's other features use.
+def _normalize_completions_url(base_url: str) -> str:
+    normalized = base_url.strip().rstrip("/")
+    return (
+        normalized
+        if normalized.endswith("/chat/completions")
+        else f"{normalized}/chat/completions"
+    )
 
-    The builder's own model calls are a Dograh service, so they do not depend
-    on which providers the organization's agents are configured to use.
+
+async def _custom_builder_config() -> tuple[str, str, str] | None:
+    """Return (chat_completions_url, api_key, model) from platform DB or env."""
+    from api.services.configuration.platform_connections import (
+        resolve_agent_builder_connection,
+    )
+
+    row = await resolve_agent_builder_connection()
+    if row is not None:
+        settings = dict(row.connection_settings or {})
+        db_base_url = str(settings.get("base_url") or "").strip()
+        if db_base_url:
+            db_api_key = str((row.credentials or {}).get("api_key") or "").strip()
+            db_model = str(settings.get("model") or "").strip()
+            return _normalize_completions_url(db_base_url), db_api_key, db_model
+
+    base_url = (getattr(constants, "BUILDER_BASE_URL", "") or "").strip()
+    if not base_url:
+        return None
+    api_key = (getattr(constants, "BUILDER_API_KEY", "") or "").strip()
+    model_name = (getattr(constants, "BUILDER_MODEL", "") or "").strip()
+    return _normalize_completions_url(base_url), api_key, model_name
+
+
+async def builder_service_key(organization_id: int) -> str:
+    """The credential the builder runs on: custom endpoint if set, else Dograh MPS.
+
+    The builder's own model calls do not depend on which providers the
+    organization's agents are configured to use.
     """
+    override = await _custom_builder_config()
+    if override is not None:
+        _, api_key, model_name = override
+        if not model_name:
+            raise HTTPException(
+                500, "BUILDER_MODEL must be set when BUILDER_BASE_URL is configured."
+            )
+        return api_key or "custom-builder"
     service_key = await mps_service_key_client.find_runtime_service_key(organization_id)
     if not service_key or not service_key.strip():
         raise HTTPException(400, builder_requires_dograh_message())
     return service_key.strip()
 
 
+async def _post_custom_completion(
+    endpoint: str, api_key: str, model_name: str, **kwargs
+) -> dict:
+    payload: dict = {
+        "model": model_name,
+        "messages": kwargs["messages"],
+        "max_tokens": kwargs["max_tokens"],
+    }
+    if kwargs.get("tools") is not None:
+        payload["tools"] = kwargs["tools"]
+    if kwargs.get("tool_choice") is not None:
+        payload["tool_choice"] = kwargs["tool_choice"]
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    async with httpx.AsyncClient(timeout=180.0) as client:
+        response = await client.post(endpoint, json=payload, headers=headers)
+        response.raise_for_status()
+        return response.json()
+
+
 async def _completion_with_retry(**kwargs):
+    override = await _custom_builder_config()
     # Only inference is retried here; tool mutations have separate durable receipts.
     for attempt in range(3):
         try:
+            if override is not None:
+                endpoint, api_key, model_name = override
+                return await _post_custom_completion(
+                    endpoint, api_key, model_name, **kwargs
+                )
             return await mps_service_key_client.create_agent_builder_completion(
                 **kwargs
             )
@@ -176,7 +244,12 @@ class BuilderChatModel(BaseChatModel):
                 },
             )
         except (httpx.HTTPError, MPSUnavailableError) as exc:
-            failure = classify_exception(exc, source=ErrorSource.LLM, provider="dograh")
+            provider_label = (
+                "custom" if (await _custom_builder_config()) is not None else "dograh"
+            )
+            failure = classify_exception(
+                exc, source=ErrorSource.LLM, provider=provider_label
+            )
             log_failure(
                 failure,
                 organization_id=self.organization_id,

@@ -13,6 +13,7 @@ import SpinLoader from "@/components/SpinLoader";
 import { Button } from "@/components/ui/button";
 import { AGENT_SAVED_EVENT } from "@/components/workflow-builder/assistantContext";
 import { UnsavedChangesProvider, useUnsavedChangesContext } from "@/context/UnsavedChangesContext";
+import { useEditorBasePath } from "@/context/useEditorBasePath";
 import { useAuth } from "@/lib/auth";
 import logger from "@/lib/logger";
 import { type WorkflowConfigurations } from "@/types/workflow-configurations";
@@ -26,6 +27,7 @@ import { WorkflowSettingsSections } from "./WorkflowSettingsSections";
 
 export default function WorkflowSettingsPage() {
     const params = useParams();
+    const resolvedWorkflowId = Number(params.workflowId ?? params.id);
     const { user, redirectToLogin, loading: authLoading } = useAuth();
     const [workflow, setWorkflow] = useState<WorkflowResponse | undefined>(undefined);
     const [loading, setLoading] = useState(true);
@@ -40,9 +42,14 @@ export default function WorkflowSettingsPage() {
     useEffect(() => {
         const fetchWorkflow = async () => {
             if (!user) return;
+            if (!Number.isSafeInteger(resolvedWorkflowId) || resolvedWorkflowId < 1) {
+                setError("Invalid workflow id");
+                setLoading(false);
+                return;
+            }
             try {
                 const response = await getWorkflowApiV1WorkflowFetchWorkflowIdGet({
-                    path: { workflow_id: Number(params.workflowId) },
+                    path: { workflow_id: resolvedWorkflowId },
                 });
                 setWorkflow(response.data);
             } catch (err) {
@@ -53,7 +60,7 @@ export default function WorkflowSettingsPage() {
             }
         };
         if (user) fetchWorkflow();
-    }, [params.workflowId, user]);
+    }, [resolvedWorkflowId, user]);
 
     if (loading || authLoading) return <SpinLoader />;
 
@@ -97,6 +104,7 @@ function WorkflowSettingsInner({
     user: { id: string; email?: string };
 }) {
     const router = useRouter();
+    const basePath = useEditorBasePath();
     const { confirmNavigate } = useUnsavedChangesContext();
     const workflowId = workflow.id;
 
@@ -160,7 +168,7 @@ function WorkflowSettingsInner({
                 <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => confirmNavigate(() => router.push(`/workflow/${workflowId}`))}
+                    onClick={() => confirmNavigate(() => router.push(`${basePath}/${workflowId}`))}
                 >
                     <ArrowLeft className="h-4 w-4" />
                 </Button>
@@ -176,6 +184,7 @@ function WorkflowSettingsInner({
                     workflowId={workflowId}
                     workflowName={workflowName}
                     workflowUuid={workflow.workflow_uuid}
+                    hide={basePath.startsWith("/client") ? ["models"] : []}
                     workflowConfigurations={state.workflowConfigurations}
                     defaultCallDispositions={state.defaultCallDispositions}
                     defaultAnswerClassifierPrompt={state.defaultAnswerClassifierPrompt}

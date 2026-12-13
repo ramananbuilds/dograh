@@ -30,10 +30,14 @@ class RateLimiter:
         self.stale_call_timeout = 1200  # 20 minutes in seconds
 
     async def _get_redis(self) -> aioredis.Redis:
-        """Get or create Redis connection"""
+        """Get or create Redis connection with bounded timeouts so outages fail fast."""
         if self.redis_client is None:
             self.redis_client = await aioredis.from_url(
-                REDIS_URL, decode_responses=True
+                REDIS_URL,
+                decode_responses=True,
+                socket_connect_timeout=2.0,
+                socket_timeout=2.0,
+                retry_on_timeout=False,
             )
         return self.redis_client
 
