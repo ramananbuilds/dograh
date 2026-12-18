@@ -402,7 +402,7 @@ export function AppSidebar() {
         {NAV_SECTIONS.map((section, index) => (
           <SidebarGroup
             key={section.label ?? "overview"}
-            className={index === 0 ? "mt-2" : "mt-6"}
+            className={index === 0 ? "mt-2" : isCollapsed ? "mt-1" : "mt-6"}
           >
             {section.label && (
               <SidebarGroupLabel

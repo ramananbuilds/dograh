@@ -47,6 +47,7 @@
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.625rem;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -90,6 +91,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -134,6 +136,44 @@
 
   body {
     @apply bg-background text-foreground;
+  }
+
+  /* Match scrollbars to active light/dark theme tokens instead of OS light chrome.
+     Keep scrollbar-width gated to non-WebKit engines (Firefox) so Chromium honours
+     ::-webkit-scrollbar styling without Windows arrow buttons. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklab, var(--foreground) 16%, transparent);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--foreground) 30%, transparent);
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
   }
 }
 
@@ -319,6 +359,34 @@
     inset 1px 0 0 rgb(255 255 255 / 0.1),
     inset 3px 0 6px -4px rgb(255 255 255 / 0.08),
     0 24px 50px -14px rgb(0 0 0 / 0.85);
+}
+/* Dock scrollbar: slim theme-blended thumb when expanded; hide visual chrome
+   when collapsed so the 3rem icon rail stays centered while keeping wheel
+   scrolling active on short viewports. */
+@supports not selector(::-webkit-scrollbar) {
+  .app-sidebar-dock [data-slot="sidebar-content"] {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--sidebar-foreground) 16%, transparent) transparent;
+  }
+}
+.app-sidebar-dock [data-slot="sidebar-content"]::-webkit-scrollbar {
+  width: 4px;
+}
+.app-sidebar-dock [data-slot="sidebar-content"]::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklab, var(--sidebar-foreground) 14%, transparent);
+  border-radius: 9999px;
+}
+.app-sidebar-dock [data-slot="sidebar-content"]:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklab, var(--sidebar-foreground) 26%, transparent);
+}
+[data-slot="sidebar"][data-state="collapsed"] .app-sidebar-dock [data-slot="sidebar-content"] {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+[data-slot="sidebar"][data-state="collapsed"] .app-sidebar-dock [data-slot="sidebar-content"]::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* Card surface ("Crosshatch + Top-Lit Edge", user-approved 2026-06-11 after a

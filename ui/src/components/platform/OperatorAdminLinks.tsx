@@ -104,7 +104,7 @@ export function OperatorAdminLinks() {
   const isCollapsed = !isMobile && state === 'collapsed';
 
   return (
-    <SidebarGroup className="mt-6">
+    <SidebarGroup className={isCollapsed ? 'mt-1' : 'mt-6'}>
       <SidebarGroupLabel
         className={cn(
           'notranslate text-xs font-semibold uppercase tracking-wider text-muted-foreground',
